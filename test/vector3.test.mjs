@@ -268,3 +268,17 @@ test("Vector3Test.ComputeBoundingSphere", () =>
     assert.equal(radius1, f32(1.118034));
     assert.ok(Vector3.exactEquals(center1, Vector3.fromValues(2, 2, 3.5)));
 });
+
+test("cross computes double products, rounded once at the store", () =>
+{
+    let seed = 12345;
+    const next = () => { seed = (seed * 1103515245 + 12345) >>> 0; return Math.fround(seed / 4294967296 * 4 - 2); };
+    const out = Vector3.create();
+    for (let i = 0; i < 1000; i++)
+    {
+        const a = Vector3.fromValues(next(), next(), next()), b = Vector3.fromValues(next(), next(), next());
+        Vector3.cross(out, a, b);
+        const expected = new Float32Array([ a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] ]);
+        assert.deepEqual(Array.from(out), Array.from(expected));
+    }
+});

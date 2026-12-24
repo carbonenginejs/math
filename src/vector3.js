@@ -151,9 +151,10 @@ export class Vector3
     {
         const ax = a[0], ay = a[1], az = a[2];
         const bx = b[0], by = b[1], bz = b[2];
-        out[0] = f32(ay * bz) - f32(az * by);
-        out[1] = f32(az * bx) - f32(ax * bz);
-        out[2] = f32(ax * by) - f32(ay * bx);
+        // The donor holds the products in no float local (Vector3_inline.h:195-198): double products, rounded once at the store.
+        out[0] = ay * bz - az * by;
+        out[1] = az * bx - ax * bz;
+        out[2] = ax * by - ay * bx;
         return out;
     } // Vector3_inline.h:195
 
