@@ -1,3 +1,4 @@
+import { allocView, freeView } from "./pool.js";
 /**
  * Carbon Plane — literal port of math\include\Plane.h / Plane_inline.h
  *
@@ -15,6 +16,27 @@ export class Plane
     static create()
     {
         return new Float32Array(4);
+    }
+
+    /**
+     * Takes a Plane from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
+     * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
+     * `unalloc`.
+     * @returns {Float32Array} The plane, 4 floats.
+     */
+    static alloc()
+    {
+        return allocView(Float32Array, 4);
+    }
+
+    /**
+     * Hands a Plane from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @param {Float32Array} a The plane; the caller no longer uses it.
+     * @returns {void}
+     */
+    static unalloc(a)
+    {
+        freeView(a);
     }
 
     /**

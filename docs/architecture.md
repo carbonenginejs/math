@@ -42,3 +42,7 @@ The barrel (`@carbonenginejs/math`) exports every module but `random`, which has
   rounds where Carbon stores a `float`: a value type such as a `Vector3` or `Matrix`, or a `float` local. A
   `"float32"` request throws `CARBON_FLOAT32_UNAVAILABLE`: native float agreement is not established.
 - **Exactness of the random engine.** `random.mt19937` reproduces the native engine's sequence for every seed.
+- **Temporaries.** `Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Matrix`, `Plane`, `AxisAlignedBox`, `Sphere` and
+  `Ray` have `alloc` and `unalloc` (and `Vector3.unallocMany`): ours, not Carbon's. Carbon keeps temporaries on the
+  stack as value types; JavaScript has none, so a hot path takes scratch from a pool and hands it back. A pooled
+  value holds whatever it last held.

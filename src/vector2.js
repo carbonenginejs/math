@@ -7,6 +7,7 @@
 // by passing `out === a`; operator!= (:146) is !exactEquals; the free
 // `float * Vector2` (:152) is `scale`.
 
+import { allocView, freeView } from "./pool.js";
 const f32 = Math.fround;
 
 /**
@@ -20,6 +21,27 @@ export class Vector2
     {
         return new Float32Array(2);
     } // Vector2_inline.h:5
+
+    /**
+     * Takes a Vector2 from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
+     * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
+     * `unalloc`.
+     * @returns {Float32Array} The vector, 2 floats.
+     */
+    static alloc()
+    {
+        return allocView(Float32Array, 2);
+    }
+
+    /**
+     * Hands a Vector2 from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @param {Float32Array} a The vector; the caller no longer uses it.
+     * @returns {void}
+     */
+    static unalloc(a)
+    {
+        freeView(a);
+    }
 
     /** Creates a vector2 from values */
     static fromValues(x, y)

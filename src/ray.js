@@ -1,3 +1,4 @@
+import { allocView, freeView } from "./pool.js";
 /**
  * Carbon Ray — literal port of math\include\Ray.h / Ray_inline.h
  *
@@ -16,6 +17,27 @@ export class Ray
     static create()
     {
         return new Float32Array(6);
+    }
+
+    /**
+     * Takes a Ray from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
+     * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
+     * `unalloc`.
+     * @returns {Float32Array} The ray, 6 floats.
+     */
+    static alloc()
+    {
+        return allocView(Float32Array, 6);
+    }
+
+    /**
+     * Hands a Ray from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @param {Float32Array} a The ray; the caller no longer uses it.
+     * @returns {void}
+     */
+    static unalloc(a)
+    {
+        freeView(a);
     }
 
     /**

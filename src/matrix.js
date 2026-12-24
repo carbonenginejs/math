@@ -1,4 +1,5 @@
 import { Quaternion } from "./quaternion.js";
+import { allocView, freeView } from "./pool.js";
 
 /**
  * Carbon Matrix algorithms with no explicit per-call temporary construction from math
@@ -44,6 +45,27 @@ export class Matrix
         out[0] = out[5] = out[10] = out[15] = 1;
         return out;
     } // Matrix_inline.h:7
+
+    /**
+     * Takes a Matrix from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
+     * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
+     * `unalloc`.
+     * @returns {Float32Array} The matrix, 16 floats.
+     */
+    static alloc()
+    {
+        return allocView(Float32Array, 16);
+    }
+
+    /**
+     * Hands a Matrix from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @param {Float32Array} a The matrix; the caller no longer uses it.
+     * @returns {void}
+     */
+    static unalloc(a)
+    {
+        freeView(a);
+    }
 
     /**
      * Sets a matrix from 16 values in Carbon row order (_11.._44)
