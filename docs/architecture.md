@@ -21,6 +21,7 @@ that needs it. It imports nothing but its own modules.
 | `triUtil` | `trinity/TriUtil.h` | the gamma conversions |
 | `boundingBox`, `boundingSphere`, `matrixUtils` | `trinity/Utilities` | the bounding helpers; `Float4x3` |
 | `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`) |
+| `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `xmVector3Rotate` |
 | `initialize` | ours | `initializeMath`, which selects the precision once |
 | `random` | the C++ standard library | `random.mt19937( seed )`, a callable `std::mt19937`, and `random.randomDevice()` |
 

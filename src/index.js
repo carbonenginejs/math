@@ -36,5 +36,6 @@ export * as boundingSphere from "./boundingSphere.js";
 export * as matrixUtils from "./matrixUtils.js";
 export { Float4x3 } from "./matrixUtils.js";
 export * as tangents from "./tangents.js";
+export * as directXMath from "./directXMath.js";
 
 export { initializeMath } from "./initialize.js";

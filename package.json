@@ -35,7 +35,8 @@
     "./matrixUtils": "./src/matrixUtils.js",
     "./tangents": "./src/tangents.js",
     "./initialize": "./src/initialize.js",
-    "./random": "./src/random.js"
+    "./random": "./src/random.js",
+    "./directXMath": "./src/directXMath.js"
   },
   "scripts": {
     "test": "node --test"
