@@ -1,0 +1,7 @@
+node_modules/
+coverage/
+AGENTS.md
+CLAUDE.md
+.agents/
+.claude/
+.codex/

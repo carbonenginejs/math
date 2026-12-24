@@ -1,0 +1,31 @@
+{
+  "name": "@carbonenginejs/math",
+  "version": "0.2.0-alpha.0",
+  "description": "JavaScript port of CarbonEngine's maths library, with Carbon's names, argument orders and row-vector conventions.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "src",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "exports": {
+    "./random": "./src/random.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/carbonenginejs/math.git"
+  },
+  "homepage": "https://github.com/carbonenginejs/math#readme",
+  "bugs": {
+    "url": "https://github.com/carbonenginejs/math/issues"
+  }
+}
