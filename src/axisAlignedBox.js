@@ -260,11 +260,10 @@ export class AxisAlignedBox
     }
 
     /**
-     * Box-box intersection test, ported literally  // AxisAlignedBox_inline.h:122
-     * NOTE: Carbon's expression is `!( m_max > other.m_min || ... || m_min < other.m_max ... )`,
-     * which returns FALSE for ordinary overlapping boxes (comparisons appear inverted upstream).
-     * The branch structure is preserved exactly; see also Intersection() at inline.h:184 which
-     * consumes this literally.
+     * Box-box intersection test  // AxisAlignedBox_inline.h:122
+     * Bug (AxisAlignedBox_inline.h:122-126; Carbon known defect CE-478): the comparisons are inverted, so two
+     * overlapping boxes report false, and Intersection() (inline.h:184), which consumes this, returns an empty box
+     * for them. Reproduced as Carbon has it.
      * @param {axisAlignedBox} a
      * @param {axisAlignedBox} b
      * @returns {Boolean}
@@ -428,8 +427,10 @@ export class AxisAlignedBox
      * Box-ray intersection (slab test); writes the entry point to outIntersection and returns hit  // AxisAlignedBox.cpp:36
      * Ported literally: uninitialized box returns false without writing outIntersection;
      * a degenerate point box writes m_min and compares the normalized direction with
-     * Carbon's `< 1e10` threshold; the slab path scales by the scalar 1/Length(direction)
-     * exactly as Carbon does.
+     * Carbon's `< 1e10` threshold.
+     * Bug (AxisAlignedBox.cpp:49-51; Carbon known defect CE-479): the slabs are scaled by the scalar
+     * 1/Length(direction), not each axis's inverse component, so t0 and t1 are distances along the axes rather than
+     * ray parameters and an axis-parallel ray through the box reports false. Reproduced as Carbon has it.
      * @param {Float32Array} outIntersection - vec3
      * @param {axisAlignedBox} box
      * @param {Float32Array} ray - [originX,originY,originZ,directionX,directionY,directionZ]
