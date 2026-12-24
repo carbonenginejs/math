@@ -431,10 +431,11 @@ export function boundingSphereFromPoints__Vector4(sphere, points, pointsCount)
 } // BoundingSphere.cpp:266
 
 /**
- * Carbon: BoundingSphereFromPoints( Vector4d& sphere, Vector3 const** points, pointsCount ) (BoundingSphere.cpp:276-354)
+ * Carbon: BoundingSphereFromPoints( Vector4d& sphere, Vector3 const** points, pointsCount ) (BoundingSphere.cpp:288-354)
  * Exact spheres for up to four points (with fallbacks on a zero denominator, where Carbon
  * logs a warning), Welzl-style recursion beyond.
- * Carbon quirk, reproduced: the recursion reorders the caller's point array.
+ * Quirk (BoundingSphere.cpp:350-352, :249; Carbon known defect CE-483), reproduced: past four points the recursion
+ * moves entries to the front, so it reorders the caller's array; no point is modified.
  * @param {Float64Array} sphere - receives the sphere
  * @param {Array<Float32Array>} points
  * @param {number} pointsCount
@@ -564,6 +565,7 @@ function recurBoundingSphereCreate(mb, points, base, len, b)
             }
             if (!isDuplicate)
             {
+                // Quirk (BoundingSphere.cpp:247-250; Carbon known defect CE-483): moves the caller's entries to the front.
                 for (let j = i; j > 0; --j)
                 {
                     const swap = points[base + j];

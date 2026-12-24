@@ -378,8 +378,8 @@ export function triFloatSign(f)
 
 /**
  * Carbon: TriFloatRandomGauss (TriMath.cpp:228-239)
- * Carbon quirk, reproduced: the guard `rand1 < 1e-100` stores the double 1e-100 into a
- * float, which rounds to 0, so a zero draw still reaches log(0) and returns an infinite
+ * Quirk (TriMath.cpp:228-239; Carbon known defect CE-482), reproduced: the guard `rand1 < 1e-100` stores the double
+ * 1e-100 into a float, which rounds to 0, so a zero draw still reaches log(0) and returns an infinite
  * (or NaN) sample. The radius uses pow(r, 0.75), not Box-Muller's sqrt (pow 0.5), so the
  * spread is not the requested deviation.
  * @param {number} mu
