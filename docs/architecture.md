@@ -12,12 +12,33 @@ that needs it. It imports nothing but its own modules.
 
 ## Modules
 
-| Module | Holds |
-|---|---|
-| `random` | `random.mt19937( seed )`, a callable `std::mt19937` engine, and `random.randomDevice()`, the stand-in for `std::random_device` |
+| Module | Carbon source | Holds |
+|---|---|---|
+| `matrix`, `quaternion`, `vector2`, `vector3`, `vector4` | `math` | `Matrix`, `Quaternion`, `Vector2`, `Vector3`, `Vector4` |
+| `plane`, `sphere`, `axisAlignedBox`, `axisAlignedEllipsoid`, `ray` | `math` | `Plane`, `Sphere`, `AxisAlignedBox`, `AxisAlignedEllipsoid`, `Ray` |
+| `color`, `float16` | `math` | `Color`; `Float_16` and the half vectors |
+| `triMath` | `trinity/Include/TriMath.h` | TriMath's free functions, `TriPerlinNoise` and the double-precision `Matrix4d` functions |
+| `triUtil` | `trinity/TriUtil.h` | the gamma conversions |
+| `boundingBox`, `boundingSphere`, `matrixUtils` | `trinity/Utilities` | the bounding helpers; `Float4x3` |
+| `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`) |
+| `initialize` | ours | `initializeMath`, which selects the precision once |
+| `random` | the C++ standard library | `random.mt19937( seed )`, a callable `std::mt19937`, and `random.randomDevice()` |
+
+The barrel (`@carbonenginejs/math`) exports every module but `random`, which has its own subpath.
 
 ## Conventions
 
-- **Exactness.** `random.mt19937` reproduces the native engine's sequence for every seed, so a persisted seed
-  replays the same values the native code draws.
-- **Callables.** An engine is a function, called as Carbon calls `randGen()`, not a class.
+- **Names and arguments.** Each Carbon type is a class whose camelCase statics take the output first and return it
+  (`Vector3.cross(out, a, b)`). A Carbon header that holds only free functions is a camelCase namespace
+  (`triMath.triClamp`). Overloads are split by a discriminator suffix (`translationMatrix__XYZ`); the bare name
+  routes by argument count.
+- **Row vectors.** Carbon is row-vector: `v' = v * M`, and compositions read left to right in application order.
+  `Matrix.multiply(out, a, b)` is Carbon's `a * b`. `Matrix.transform` is `p * m`;
+  `Matrix.transformByTranspose` is Carbon's `m * p`, which dots the matrix rows.
+- **Storage.** Values are plain `Float32Array`s (`Uint16Array` for half vectors) in Carbon's row-major order. That is
+  byte-identical to a column-major matrix of the same transform: element `_rc` sits at `[(r - 1) * 4 + (c - 1)]`,
+  the basis rows at `[0..2]`, `[4..6]`, `[8..10]`, the translation at `[12..14]`.
+- **Precision.** `initializeMath({ precision: "double" })`, the default, computes scalar intermediates in double and
+  rounds where Carbon stores a `float`: a value type such as a `Vector3` or `Matrix`, or a `float` local. A
+  `"float32"` request throws `CARBON_FLOAT32_UNAVAILABLE`: native float agreement is not established.
+- **Exactness of the random engine.** `random.mt19937` reproduces the native engine's sequence for every seed.

@@ -15,6 +15,26 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "exports": {
+    ".": "./src/index.js",
+    "./matrix": "./src/matrix.js",
+    "./quaternion": "./src/quaternion.js",
+    "./vector2": "./src/vector2.js",
+    "./vector3": "./src/vector3.js",
+    "./vector4": "./src/vector4.js",
+    "./plane": "./src/plane.js",
+    "./sphere": "./src/sphere.js",
+    "./axisAlignedBox": "./src/axisAlignedBox.js",
+    "./axisAlignedEllipsoid": "./src/axisAlignedEllipsoid.js",
+    "./ray": "./src/ray.js",
+    "./color": "./src/color.js",
+    "./float16": "./src/float16.js",
+    "./triMath": "./src/triMath.js",
+    "./triUtil": "./src/triUtil.js",
+    "./boundingBox": "./src/boundingBox.js",
+    "./boundingSphere": "./src/boundingSphere.js",
+    "./matrixUtils": "./src/matrixUtils.js",
+    "./tangents": "./src/tangents.js",
+    "./initialize": "./src/initialize.js",
     "./random": "./src/random.js"
   },
   "scripts": {
