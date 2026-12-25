@@ -323,3 +323,23 @@ export function gammaToLinear(value)
 {
     return f32(Math.pow(f32(value), GAMMA_DECODE));
 } // TriUtil.h:136
+
+/**
+ * Ours: degrees to radians, for the Degrees forms beside Carbon's radian functions. Carbon takes radians only.
+ * @param {number} degrees
+ * @returns {number} radians
+ */
+export function degreesToRadians(degrees)
+{
+    return degrees * Math.PI / 180;
+}
+
+/**
+ * Ours: radians to degrees, for the Degrees forms beside Carbon's radian functions. Carbon takes radians only.
+ * @param {number} radians
+ * @returns {number} degrees
+ */
+export function radiansToDegrees(radians)
+{
+    return radians * 180 / Math.PI;
+}

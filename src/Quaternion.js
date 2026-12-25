@@ -1,6 +1,7 @@
 import { Vector3 } from "./Vector3.js";
 import { XM_PI } from "./directXMath.js";
 import { allocView, freeView } from "./pool.js";
+import { degreesToRadians, radiansToDegrees } from "./scalar.js";
 
 /**
  * Carbon Quaternion, ported literally from math
@@ -433,6 +434,20 @@ export class Quaternion
     } // Quaternion.cpp:60 (scalar branch :65-77)
 
     /**
+     * Modelled on: RotationQuaternion (math/src/Quaternion.cpp:60)
+     * Ours: `fromYawPitchRoll` with the angles in degrees.
+     * @param {quaternion} out
+     * @param {number} yaw
+     * @param {number} pitch
+     * @param {number} roll
+     * @returns {quaternion} out
+     */
+    static fromYawPitchRollDegrees(out, yaw, pitch, roll)
+    {
+        return Quaternion.fromYawPitchRoll(out, degreesToRadians(yaw), degreesToRadians(pitch), degreesToRadians(roll));
+    }
+
+    /**
      * Rotation quaternion from a (normalized-internally) axis and an angle
      * @param {quaternion} out
      * @param {Float32Array} axis - 3 floats
@@ -457,6 +472,19 @@ export class Quaternion
         out[3] = Math.cos(angle / 2.0);
         return out;
     } // Quaternion_inline.h:232
+
+    /**
+     * Modelled on: RotationQuaternion (math/include/Quaternion_inline.h:232)
+     * Ours: `setAxisAngle` with the angle in degrees.
+     * @param {quaternion} out
+     * @param {Float32Array} axis - 3 floats
+     * @param {number} degrees
+     * @returns {quaternion} out
+     */
+    static setAxisAngleDegrees(out, axis, degrees)
+    {
+        return Quaternion.setAxisAngle(out, axis, degreesToRadians(degrees));
+    }
 
     /**
      * Spherical linear interpolation with Carbon's exact 0.001 threshold branch
@@ -504,6 +532,18 @@ export class Quaternion
         outAxis[2] = q[2];
         return Math.acos(q[3]) * 2;
     } // Quaternion_inline.h:270
+
+    /**
+     * Modelled on: Quaternion_inline.h:270
+     * Ours: `getAxisAngle` with the angle returned in degrees.
+     * @param {Float32Array} outAxis - receiving vec3
+     * @param {quaternion} q
+     * @returns {number} degrees
+     */
+    static getAxisAngleDegrees(outAxis, q)
+    {
+        return radiansToDegrees(Quaternion.getAxisAngle(outAxis, q));
+    }
 
     // ------------------------------------------------------------------------------------
     // Quaternion extensions
@@ -775,6 +815,22 @@ export class Quaternion
         out[2] = psi;
         return out;
     } // TriMath.cpp:358
+
+    /**
+     * Modelled on: TriQuaternionToYawPitchRoll (TriMath.cpp:358-519)
+     * Ours: `toYawPitchRoll` with the angles written in degrees.
+     * @param {Float32Array} out - receives [yaw, pitch, roll]
+     * @param {Float32Array} q - a unit quaternion
+     * @returns {Float32Array} out
+     */
+    static toYawPitchRollDegrees(out, q)
+    {
+        Quaternion.toYawPitchRoll(out, q);
+        out[0] = radiansToDegrees(out[0]);
+        out[1] = radiansToDegrees(out[1]);
+        out[2] = radiansToDegrees(out[2]);
+        return out;
+    }
 }
 
 const f32 = Math.fround;

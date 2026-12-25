@@ -35,7 +35,9 @@ The barrel (`@carbonenginejs/math`) exports every module but `random`, which has
   `Matrix.translateAfter`); one with no single type is in a camelCase namespace (`scalar.clamp`). Each of Carbon's
   overloads has its own name: the form taking the class shape is unsuffixed, and each other form says what it takes,
   `Values` for loose scalars (`Matrix.fromScaling(out, scaling)`, `Matrix.fromScalingValues(out, x, y, z)`).
-  `exactEquals` compares exactly; `equals` takes a tolerance, Carbon's 1e-5 by default.
+  `exactEquals` compares exactly; `equals` takes a tolerance, Carbon's 1e-5 by default. Angles are radians, as
+  Carbon's are; each function that takes or returns one has a `Degrees` form beside it, ours
+  (`Matrix.fromAxisAngleDegrees`).
 - **Row vectors.** Carbon is row-vector: `v' = v * M`, and compositions read left to right in application order.
   `Matrix.multiply(out, a, b)` is Carbon's `a * b`. `Matrix.transformVector4` (and its Vector3 and Vector2 forms) is `p * m`;
   `Matrix.transformByTranspose` is Carbon's `m * p`, which dots the matrix rows.

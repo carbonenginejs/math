@@ -1,6 +1,7 @@
 import { Quaternion } from "./Quaternion.js";
 import { Vector3 } from "./Vector3.js";
 import { allocView, freeView } from "./pool.js";
+import { degreesToRadians } from "./scalar.js";
 
 /**
  * Carbon Matrix algorithms with no explicit per-call temporary construction from math
@@ -514,6 +515,19 @@ export class Matrix
     } // Matrix_inline.h:388
 
     /**
+     * Modelled on: RotationMatrix (math/include/Matrix_inline.h:388-413)
+     * Ours: `fromAxisAngle` with the angle in degrees.
+     * @param {matrix} out
+     * @param {Float32Array} axis - 3 floats
+     * @param {number} degrees
+     * @returns {matrix} out
+     */
+    static fromAxisAngleDegrees(out, axis, degrees)
+    {
+        return Matrix.fromAxisAngle(out, axis, degreesToRadians(degrees));
+    }
+
+    /**
      * Rotation matrix about the X axis
      * @param {matrix} out
      * @param {number} angle
@@ -529,6 +543,18 @@ export class Matrix
             0, -sinAngle, cosAngle, 0,
             0, 0, 0, 1);
     } // Matrix_inline.h:416
+
+    /**
+     * Modelled on: RotationXMatrix (math/include/Matrix_inline.h:416)
+     * Ours: `fromXRotation` with the angle in degrees.
+     * @param {matrix} out
+     * @param {number} degrees
+     * @returns {matrix} out
+     */
+    static fromXRotationDegrees(out, degrees)
+    {
+        return Matrix.fromXRotation(out, degreesToRadians(degrees));
+    }
 
     /**
      * Rotation matrix about the Y axis
@@ -548,6 +574,18 @@ export class Matrix
     } // Matrix_inline.h:442
 
     /**
+     * Modelled on: RotationYMatrix (math/include/Matrix_inline.h:442)
+     * Ours: `fromYRotation` with the angle in degrees.
+     * @param {matrix} out
+     * @param {number} degrees
+     * @returns {matrix} out
+     */
+    static fromYRotationDegrees(out, degrees)
+    {
+        return Matrix.fromYRotation(out, degreesToRadians(degrees));
+    }
+
+    /**
      * Rotation matrix about the Z axis
      * @param {matrix} out
      * @param {number} angle
@@ -563,6 +601,18 @@ export class Matrix
             0, 0, 1, 0,
             0, 0, 0, 1);
     } // Matrix_inline.h:468
+
+    /**
+     * Modelled on: RotationZMatrix (math/include/Matrix_inline.h:468)
+     * Ours: `fromZRotation` with the angle in degrees.
+     * @param {matrix} out
+     * @param {number} degrees
+     * @returns {matrix} out
+     */
+    static fromZRotationDegrees(out, degrees)
+    {
+        return Matrix.fromZRotation(out, degreesToRadians(degrees));
+    }
 
     /**
      * Carbon: OrthoNormalBasisZ (math/include/Matrix_inline.h:531-546)
@@ -910,6 +960,21 @@ export class Matrix
         out[15] = 0.0;
         return out;
     } // Matrix_inline.h:704
+
+    /**
+     * Modelled on: PerspectiveFovMatrix (math/include/Matrix_inline.h:704)
+     * Ours: `perspectiveZO` with the vertical field of view in degrees.
+     * @param {matrix} out
+     * @param {number} fovyDegrees
+     * @param {number} aspect
+     * @param {number} zn
+     * @param {number} zf
+     * @returns {matrix} out
+     */
+    static perspectiveZODegrees(out, fovyDegrees, aspect, zn, zf)
+    {
+        return Matrix.perspectiveZO(out, degreesToRadians(fovyDegrees), aspect, zn, zf);
+    }
 
     /**
      * Off-center perspective projection
