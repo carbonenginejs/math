@@ -199,7 +199,7 @@ describe("Quaternion", () =>
     test("QuaternionIdentity", () =>
     {
         assert.ok(Quaternion.exactEquals(
-            Quaternion.identityQuaternion(Quaternion.create()),
+            Quaternion.identity(Quaternion.create()),
             q4(0, 0, 0, 1)));
     });
 
@@ -230,13 +230,13 @@ describe("Quaternion", () =>
     {
         const id = Matrix.create();
 
-        let q2 = Quaternion.rotationQuaternion(Quaternion.create(), id);
-        expectQuaternionEq(Quaternion.identityQuaternion(Quaternion.create()), q2);
+        let q2 = Quaternion.fromMatrix(Quaternion.create(), id);
+        expectQuaternionEq(Quaternion.identity(Quaternion.create()), q2);
 
-        const m = Matrix.rotationXMatrix(new Float32Array(16), 0.5);
+        const m = Matrix.fromXRotation(new Float32Array(16), 0.5);
         const expected = q4(0.24740396, 0.00000000, 0.00000000, 0.96891242);
 
-        q2 = Quaternion.rotationQuaternion(Quaternion.create(), m);
+        q2 = Quaternion.fromMatrix(Quaternion.create(), m);
         expectQuaternionEq(expected, q2);
     });
 
@@ -244,27 +244,27 @@ describe("Quaternion", () =>
     {
         const axis = new Float32Array([1, 2, 3]);
 
-        let q2 = Quaternion.rotationQuaternion(Quaternion.create(), axis, 0.0);
-        assert.ok(Quaternion.exactEquals(q2, Quaternion.identityQuaternion(Quaternion.create())));
+        let q2 = Quaternion.setAxisAngle(Quaternion.create(), axis, 0.0);
+        assert.ok(Quaternion.exactEquals(q2, Quaternion.identity(Quaternion.create())));
 
         const angle = 0.5;
         const expected = q4(0.066121489, 0.13224298, 0.19836447, 0.96891242);
 
-        q2 = Quaternion.rotationQuaternion(Quaternion.create(), axis, angle);
+        q2 = Quaternion.setAxisAngle(Quaternion.create(), axis, angle);
         expectQuaternionEq(expected, q2);
     });
 
     test("QuaternionRotationYawPitchRoll", () =>
     {
-        let q2 = Quaternion.rotationQuaternion(Quaternion.create(), 0.0, 0.0, 0.0);
-        assert.ok(Quaternion.exactEquals(q2, Quaternion.identityQuaternion(Quaternion.create())));
+        let q2 = Quaternion.fromYawPitchRoll(Quaternion.create(), 0.0, 0.0, 0.0);
+        assert.ok(Quaternion.exactEquals(q2, Quaternion.identity(Quaternion.create())));
 
         const yaw = 0.5;
         const pitch = 0.6;
         const roll = 0.7;
         const expected = q4(0.350018859, 0.123841502, 0.248718783, 0.894588768);
 
-        q2 = Quaternion.rotationQuaternion(Quaternion.create(), yaw, pitch, roll);
+        q2 = Quaternion.fromYawPitchRoll(Quaternion.create(), yaw, pitch, roll);
         expectQuaternionEq(expected, q2);
     });
 
@@ -281,15 +281,15 @@ describe("Quaternion", () =>
 
     test("QuaternionInverse", () =>
     {
-        const id = Quaternion.identityQuaternion(Quaternion.create());
+        const id = Quaternion.identity(Quaternion.create());
 
-        let q2 = Quaternion.inverse(Quaternion.create(), id);
+        let q2 = Quaternion.invert(Quaternion.create(), id);
         assert.ok(Quaternion.exactEquals(id, q2));
 
         const q = q4(1, 2, 3, 4);
         const expected = q4(-0.033333331, -0.066666663, -0.099999994, 0.13333333);
 
-        q2 = Quaternion.inverse(Quaternion.create(), q);
+        q2 = Quaternion.invert(Quaternion.create(), q);
         expectQuaternionEq(expected, q2);
     });
 
@@ -298,7 +298,7 @@ describe("Quaternion", () =>
         const zero = q4(0, 0, 0, 0);
 
         let q2 = Quaternion.exp(Quaternion.create(), zero);
-        assert.ok(Quaternion.exactEquals(Quaternion.identityQuaternion(Quaternion.create()), q2));
+        assert.ok(Quaternion.exactEquals(Quaternion.identity(Quaternion.create()), q2));
 
         const example = q4(1, 2, 3, 0);
         const expected = q4(-0.15092136, -0.30184272, -0.45276409, -0.82529902);
@@ -339,7 +339,7 @@ describe("Quaternion", () =>
     {
         const axis = new Float32Array([0, 0, 1]);
         const angle = 0.8;
-        const q = Quaternion.rotationQuaternion(Quaternion.create(), axis, angle);
+        const q = Quaternion.setAxisAngle(Quaternion.create(), axis, angle);
         const outAxis = new Float32Array(3);
         const outAngle = Quaternion.getAxisAngle(outAxis, q);
         closeTo(outAngle, angle);
@@ -354,12 +354,12 @@ describe("overload variants", () =>
 {
     test("rotationQuaternion routes to exactly its specific variants", () =>
     {
-        const m = Matrix.rotationMatrix__AxisAngle(new Float32Array(16), new Float32Array([0, 1, 0]), 0.4);
+        const m = Matrix.fromAxisAngle(new Float32Array(16), new Float32Array([0, 1, 0]), 0.4);
         const axis = new Float32Array([0.3, -0.2, 0.9]);
         const pairs = [
-            [ Quaternion.rotationQuaternion(new Float32Array(4), m), Quaternion.rotationQuaternion__Matrix(new Float32Array(4), m) ],
-            [ Quaternion.rotationQuaternion(new Float32Array(4), axis, 1.1), Quaternion.rotationQuaternion__AxisAngle(new Float32Array(4), axis, 1.1) ],
-            [ Quaternion.rotationQuaternion(new Float32Array(4), 0.2, -0.5, 1.3), Quaternion.rotationQuaternion__YawPitchRoll(new Float32Array(4), 0.2, -0.5, 1.3) ]
+            [ Quaternion.fromMatrix(new Float32Array(4), m), Quaternion.fromMatrix(new Float32Array(4), m) ],
+            [ Quaternion.setAxisAngle(new Float32Array(4), axis, 1.1), Quaternion.setAxisAngle(new Float32Array(4), axis, 1.1) ],
+            [ Quaternion.fromYawPitchRoll(new Float32Array(4), 0.2, -0.5, 1.3), Quaternion.fromYawPitchRoll(new Float32Array(4), 0.2, -0.5, 1.3) ]
         ];
         for (const [ routed, specific ] of pairs)
         {

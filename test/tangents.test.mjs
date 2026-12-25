@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
-import { Quaternion, Matrix, tangents } from "../src/index.js";
+import { Matrix, Quaternion, tangents } from "../src/index.js";
 
 // Carbon has no tests for these codecs; these check their round trips and the properties Carbon's packing keeps.
 
@@ -21,8 +21,8 @@ function frames()
     for (let i = 0; i < 24; ++i)
     {
         const axis = new Float32Array([ Math.sin(i), Math.cos(i * 1.7), Math.sin(i * 0.3) + 0.2 ]);
-        const q = Quaternion.rotationQuaternion__AxisAngle(new Float32Array(4), axis, 0.4 + i * 0.37);
-        const m = Matrix.rotationMatrix__Quaternion(new Float32Array(16), q);
+        const q = Quaternion.setAxisAngle(new Float32Array(4), axis, 0.4 + i * 0.37);
+        const m = Matrix.fromQuat(new Float32Array(16), q);
         const t = m.slice(0, 3), b = m.slice(4, 7), n = m.slice(8, 11);
         if (i % 2)
         {

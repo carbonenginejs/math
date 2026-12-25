@@ -1,47 +1,35 @@
 // Carbon BoundingBox helpers, ported literally from trinity
 // (trinity/trinity/Utilities/BoundingBox.h, BoundingBox.cpp).
 // BoundingBox.h is a home for free functions over min/max Vector3 pairs, so this module
-// is a camelCase namespace (`boundingBox.boundingBoxUpdate__Pos`). Left out: the Python
+// is a camelCase namespace (`boundingBox.updatePoint`). Left out: the Python
 // conversions BlueExtractArgumentImpl/BlueWrapReturnValueImpl (BoundingBox.cpp:48-116),
 // which are Blue's script binding, not maths.
 // DirectXMath vector code is ported per lane: XMVectorMin/Max are SSE minps/maxps
 // (`a < b ? a : b`, `a > b ? a : b`), and the unqualified min/max are std::min/std::max
 // (trinity/trinity/StdAfx.h:45-46), whose NaN behaviour differs.
-// Overloads are split by a discriminator suffix (`carbonName__Discriminator`); the bare name routes by an exact argument count or
-// length, and engine code calls the specific names.
+// Each of Carbon's overloads has its own name: the form taking the class shape is unsuffixed, and each other form
+// says what it takes (`update`, `updatePoint`, `updateSphere`).
 
-import { Vector3 } from "./vector3.js";
-import { Quaternion } from "./quaternion.js";
-import { Matrix } from "./matrix.js";
-import { AxisAlignedBox } from "./axisAlignedBox.js";
-import { triMatrixCopyFrom3x4__Float4x3 } from "./matrixUtils.js";
+import { AxisAlignedBox } from "./AxisAlignedBox.js";
+import { Matrix } from "./Matrix.js";
+import { Quaternion } from "./Quaternion.js";
+import { Vector3 } from "./Vector3.js";
 
 const f32 = Math.fround;
+
 const FLT_MAX = 3.4028234663852886e38;
 
 /** std::min( a, b ): b when b < a, otherwise a */
 const stdMin = (a, b) => (b < a) ? b : a;
+
 /** std::max( a, b ): b when a < b, otherwise a */
 const stdMax = (a, b) => (a < b) ? b : a;
+
 /** SSE minps lane: a when a < b, otherwise b */
 const xmMin = (a, b) => (a < b) ? a : b;
+
 /** SSE maxps lane: a when a > b, otherwise b */
 const xmMax = (a, b) => (a > b) ? a : b;
-
-/**
- * Carbon: BoundingBoxInitialize (BoundingBox.h:17-18)
- * Routes Carbon's two overloads by argument count: 2 to boundingBoxInitialize__MinMax,
- * 3 to boundingBoxInitialize__Sphere.
- */
-export function boundingBoxInitialize(a, b, c)
-{
-    switch (arguments.length)
-    {
-        case 2: return boundingBoxInitialize__MinMax(a, b);
-        case 3: return boundingBoxInitialize__Sphere(a, b, c);
-    }
-    throw new TypeError(`boundingBoxInitialize: no Carbon overload takes ${arguments.length} arguments.`);
-}
 
 /**
  * Carbon: BoundingBoxInitialize( Vector3& min, Vector3& max ) (BoundingBox.cpp:118-127)
@@ -49,7 +37,7 @@ export function boundingBoxInitialize(a, b, c)
  * @param {Float32Array} min - receives FLT_MAX
  * @param {Float32Array} max - receives -FLT_MAX
  */
-export function boundingBoxInitialize__MinMax(min, max)
+export function initialize(min, max)
 {
     min[0] = FLT_MAX;
     min[1] = FLT_MAX;
@@ -66,7 +54,7 @@ export function boundingBoxInitialize__MinMax(min, max)
  * @param {Float32Array} min - receives the minimum
  * @param {Float32Array} max - receives the maximum
  */
-export function boundingBoxInitialize__Sphere(sphere, min, max)
+export function initializeSphere(sphere, min, max)
 {
     const x = sphere[0], y = sphere[1], z = sphere[2], w = sphere[3];
     min[0] = x - w;
@@ -78,29 +66,13 @@ export function boundingBoxInitialize__Sphere(sphere, min, max)
 } // BoundingBox.cpp:129
 
 /**
- * Carbon: BoundingBoxIsInside (BoundingBox.h:20-21)
- * Routes Carbon's two overloads by argument count: 3 to boundingBoxIsInside__Pos,
- * 4 to boundingBoxIsInside__PosEpsilon.
- * @returns {boolean}
- */
-export function boundingBoxIsInside(min, max, pos, epsilon)
-{
-    switch (arguments.length)
-    {
-        case 3: return boundingBoxIsInside__Pos(min, max, pos);
-        case 4: return boundingBoxIsInside__PosEpsilon(min, max, pos, epsilon);
-    }
-    throw new TypeError(`boundingBoxIsInside: no Carbon overload takes ${arguments.length} arguments.`);
-}
-
-/**
  * Carbon: BoundingBoxIsInside( min, max, pos ) (BoundingBox.cpp:135-150)
  * @param {Float32Array} min
  * @param {Float32Array} max
  * @param {Float32Array} pos
  * @returns {boolean} true when pos lies in the box, faces included
  */
-export function boundingBoxIsInside__Pos(min, max, pos)
+export function isInside(min, max, pos)
 {
     if ((min[0] > pos[0]) || (max[0] < pos[0]))
     {
@@ -125,7 +97,7 @@ export function boundingBoxIsInside__Pos(min, max, pos)
  * @param {number} epsilon - grows the box on every side
  * @returns {boolean}
  */
-export function boundingBoxIsInside__PosEpsilon(min, max, pos, epsilon)
+export function isInsideEpsilon(min, max, pos, epsilon)
 {
     if ((min[0] > f32(pos[0] + epsilon)) || (max[0] < f32(pos[0] - epsilon)))
     {
@@ -143,36 +115,13 @@ export function boundingBoxIsInside__PosEpsilon(min, max, pos, epsilon)
 } // BoundingBox.cpp:152
 
 /**
- * Carbon: BoundingBoxUpdate (BoundingBox.h:23-25)
- * Routes Carbon's three overloads: 4 arguments to boundingBoxUpdate__OtherMinOtherMax;
- * 3 by the third argument's exact length, 3 to boundingBoxUpdate__Pos and 4 to
- * boundingBoxUpdate__Sphere; anything else throws.
- */
-export function boundingBoxUpdate(min, max, a, b)
-{
-    if (arguments.length === 4)
-    {
-        return boundingBoxUpdate__OtherMinOtherMax(min, max, a, b);
-    }
-    if (arguments.length === 3)
-    {
-        switch (a.length)
-        {
-            case 3: return boundingBoxUpdate__Pos(min, max, a);
-            case 4: return boundingBoxUpdate__Sphere(min, max, a);
-        }
-    }
-    throw new TypeError("boundingBoxUpdate: no Carbon overload matches these arguments.");
-}
-
-/**
  * Carbon: BoundingBoxUpdate( min, max, pos ) (BoundingBox.cpp:175-203)
  * Grows min/max to include pos.
  * @param {Float32Array} min
  * @param {Float32Array} max
  * @param {Float32Array} pos
  */
-export function boundingBoxUpdate__Pos(min, max, pos)
+export function updatePoint(min, max, pos)
 {
     for (let i = 0; i < 3; ++i)
     {
@@ -194,10 +143,10 @@ export function boundingBoxUpdate__Pos(min, max, pos)
  * @param {Float32Array} otherMin
  * @param {Float32Array} otherMax
  */
-export function boundingBoxUpdate__OtherMinOtherMax(min, max, otherMin, otherMax)
+export function update(min, max, otherMin, otherMax)
 {
-    boundingBoxUpdate__Pos(min, max, otherMin);
-    boundingBoxUpdate__Pos(min, max, otherMax);
+    updatePoint(min, max, otherMin);
+    updatePoint(min, max, otherMax);
 } // BoundingBox.cpp:169
 
 /**
@@ -206,18 +155,18 @@ export function boundingBoxUpdate__OtherMinOtherMax(min, max, otherMin, otherMax
  * @param {Float32Array} max
  * @param {Float32Array} sphere
  */
-export function boundingBoxUpdate__Sphere(min, max, sphere)
+export function updateSphere(min, max, sphere)
 {
     const { vec3_0 } = scratch;
     const x = sphere[0], y = sphere[1], z = sphere[2], w = sphere[3];
     vec3_0[0] = x - w;
     vec3_0[1] = y - w;
     vec3_0[2] = z - w;
-    boundingBoxUpdate__Pos(min, max, vec3_0);
+    updatePoint(min, max, vec3_0);
     vec3_0[0] = x + w;
     vec3_0[1] = y + w;
     vec3_0[2] = z + w;
-    boundingBoxUpdate__Pos(min, max, vec3_0);
+    updatePoint(min, max, vec3_0);
 } // BoundingBox.cpp:205
 
 /**
@@ -227,7 +176,7 @@ export function boundingBoxUpdate__Sphere(min, max, sphere)
  * @param {Float32Array} max
  * @param {Float32Array} tf
  */
-export function boundingBoxTransform(min, max, tf)
+export function transform(min, max, tf)
 {
     const { corners } = scratch;
     const minX = min[0], minY = min[1], minZ = min[2];
@@ -274,7 +223,7 @@ export function boundingBoxTransform(min, max, tf)
  * @param {Float32Array} maxBoundsB
  * @returns {boolean} false when the boxes are disjoint on any axis
  */
-export function intersectAxisAlignedBoxAxisAlignedBox(minBoundsA, maxBoundsA, minBoundsB, maxBoundsB)
+export function intersectAxisAlignedBox(minBoundsA, maxBoundsA, minBoundsB, maxBoundsB)
 {
     for (let i = 0; i < 3; ++i)
     {
@@ -300,7 +249,7 @@ export function intersectAxisAlignedBoxAxisAlignedBox(minBoundsA, maxBoundsA, mi
  * @param {Float32Array} intersection - receives the entry point
  * @returns {boolean} true when the ray may intersect the box
  */
-export function intersectAxisAlignedBoxRay(minBounds, maxBounds, rayOrigin, rayDir, intersection)
+export function intersectRay(minBounds, maxBounds, rayOrigin, rayDir, intersection)
 {
     if (Vector3.exactEquals(minBounds, maxBounds))
     {
@@ -309,7 +258,7 @@ export function intersectAxisAlignedBoxRay(minBounds, maxBounds, rayOrigin, rayD
         Vector3.normalize(vec3_0, vec3_0);
         Vector3.subtract(vec3_0, vec3_0, rayDir);
         Vector3.copy(intersection, minBounds);
-        return Vector3.lengthSq(vec3_0) < 1e10;
+        return Vector3.squaredLength(vec3_0) < 1e10;
     }
 
     const { smaller, bigger } = scratch;
@@ -379,7 +328,7 @@ export function intersectOrientedBoxOrientedBox(centerA, extentsA, orientationA,
     Quaternion.multiply(s.quat_0, orientationA, s.quat_0);
     // XMMatrixRotationQuaternion builds the rows RotationMatrix( q ) builds (Matrix_inline.h:365);
     // last-bit rounding may differ
-    Matrix.rotationMatrix__Quaternion(s.mat4_0, s.quat_0);
+    Matrix.fromQuat(s.mat4_0, s.quat_0);
 
     // t = XMVector3InverseRotate( B - A, A ) = A * (B - A, 0) * conjugate( A )
     s.quat_1[0] = centerB[0] - centerA[0];
@@ -463,10 +412,15 @@ function crossAxisSeparates(col, crossPermute, absColPermute, absRow, absRowPerm
 
 // XMVectorPermute selectors from BoundingBox.cpp:332-337 (XM_PERMUTE_0X = 0 .. XM_PERMUTE_1W = 7)
 const PERMUTE_0W1Z0Y0X = [ 3, 6, 1, 0 ];
+
 const PERMUTE_0Z0W1X0Y = [ 2, 3, 4, 1 ];
+
 const PERMUTE_1Y0X0W0Z = [ 5, 0, 3, 2 ];
+
 const PERMUTE_WZYX = [ 3, 2, 1, 0 ];
+
 const PERMUTE_ZWXY = [ 2, 3, 0, 1 ];
+
 const PERMUTE_YXWZ = [ 1, 0, 3, 2 ];
 
 /** The nine a(i) x b(j) axes in Carbon's order: [ column j, cross, |column| and |row i| selectors ] */
@@ -500,30 +454,13 @@ function dot3(a, b)
 }
 
 /**
- * Carbon: IntersectTriangleOrientedBox (BoundingBox.h:39-44)
- * Routes Carbon's two overloads by argument count: 2 to
- * intersectTriangleOrientedBox__TriangleVertices, 4 to intersectTriangleOrientedBox__V0V1V2.
- * The two are different tests: the first checks only the box faces.
- * @returns {boolean}
- */
-export function intersectTriangleOrientedBox(a, b, c, d)
-{
-    switch (arguments.length)
-    {
-        case 2: return intersectTriangleOrientedBox__TriangleVertices(a, b);
-        case 4: return intersectTriangleOrientedBox__V0V1V2(a, b, c, d);
-    }
-    throw new TypeError(`intersectTriangleOrientedBox: no Carbon overload takes ${arguments.length} arguments.`);
-}
-
-/**
  * Carbon: IntersectTriangleOrientedBox( const Vector3* triangleVertices, invOrientedBox ) (BoundingBox.cpp:537-557)
  * Quick test against the box faces only; can report false positives.
  * @param {Float32Array} triangleVertices - three contiguous Vector3s (9 floats)
  * @param {Float32Array} invOrientedBox - inverse transform of the box (-1, -1, -1) - (1, 1, 1)
  * @returns {boolean}
  */
-export function intersectTriangleOrientedBox__TriangleVertices(triangleVertices, invOrientedBox)
+export function intersectTriangleOrientedBox(triangleVertices, invOrientedBox)
 {
     const { triangle } = scratch;
     // TransformCoords( v, first, first + 3, tf ), the iterator overload, through the
@@ -576,7 +513,7 @@ function axisTest(a, b, fa, fb, v, i0, i1, axis0, axis1)
  * @param {Float32Array} invOrientedBox - inverse transform of the box (-1, -1, -1) - (1, 1, 1)
  * @returns {boolean}
  */
-export function intersectTriangleOrientedBox__V0V1V2(v0, v1, v2, invOrientedBox)
+export function intersectTriangleOrientedBoxVertices(v0, v1, v2, invOrientedBox)
 {
     const { triangle, vec3_0, e0, e1, e2, normal, vmin, vmax } = scratch;
     Matrix.transformCoord(vec3_0, v0, invOrientedBox);
@@ -656,7 +593,7 @@ export function intersectTriangleOrientedBox__V0V1V2(v0, v1, v2, invOrientedBox)
  * @param {Float32Array} max
  * @returns {boolean}
  */
-export function intersectTriangleAABB(v0, v1, v2, min, max)
+export function intersectTriangleAxisAlignedBox(v0, v1, v2, min, max)
 {
     for (let i = 0; i < 3; ++i)
     {
@@ -678,7 +615,7 @@ export function intersectTriangleAABB(v0, v1, v2, min, max)
  * @param {Float32Array} max
  * @returns {boolean} true when any extent is zero or negative
  */
-export function isBoundingBoxEmpty(min, max)
+export function isEmpty(min, max)
 {
     for (let i = 0; i < 3; ++i)
     {
@@ -699,10 +636,10 @@ export function isBoundingBoxEmpty(min, max)
  * @param {Float32Array} point
  * @returns {Float32Array} out
  */
-export function closestPointToBoundingBox(out, min, max, point)
+export function closestPoint(out, min, max, point)
 {
-    Vector3.maximize(out, point, min);
-    return Vector3.minimize(out, out, max);
+    Vector3.max(out, point, min);
+    return Vector3.min(out, out, max);
 } // BoundingBox.cpp:748
 
 /**
@@ -716,7 +653,7 @@ export function closestPointToBoundingBox(out, min, max, point)
  * @param {boolean} skinned
  * @param {Iterable<{GetBounds(): Float32Array, GetBoneIndex(): number}>} items
  */
-export function createItemSetBoundingBoxes(staticBounds, boneBounds, skinned, items)
+export function createItemSetBoxes(staticBounds, boneBounds, skinned, items)
 {
     boneBounds.length = 0;
     staticBounds.set(AxisAlignedBox.create());
@@ -761,7 +698,7 @@ export function createItemSetBoundingBoxes(staticBounds, boneBounds, skinned, it
  * @param {number} boneCount
  * @returns {Float32Array} out
  */
-export function getItemSetAabb(out, staticBounds, boneBounds, bones, boneCount)
+export function getItemSetBox(out, staticBounds, boneBounds, bones, boneCount)
 {
     const { boneTF, bone, boxAabb } = scratch;
     out.set(staticBounds.subarray(0, 6));
@@ -769,12 +706,12 @@ export function getItemSetAabb(out, staticBounds, boneBounds, bones, boneCount)
     {
         if (boneIndex < (boneCount | 0))
         {
-            Matrix.identityMatrix(boneTF);
+            Matrix.identity(boneTF);
             for (let i = 0; i < 12; ++i)
             {
                 bone[i] = bones[boneIndex * 12 + i];
             }
-            triMatrixCopyFrom3x4__Float4x3(boneTF, bone);
+            Matrix.copyFrom3x4(boneTF, bone);
             boxAabb.set(box.subarray(0, 6));
             AxisAlignedBox.transform(boxAabb, boxAabb, boneTF);
             AxisAlignedBox.includeBox(out, boxAabb);

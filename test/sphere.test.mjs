@@ -1,6 +1,6 @@
 ﻿import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Sphere } from "../src/sphere.js";
+import { Sphere } from "../src/Sphere.js";
 
 function closeTo(expected, actual, message)
 {

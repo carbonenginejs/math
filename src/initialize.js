@@ -1,22 +1,26 @@
 // JavaScript addition: the initialization-time precision selection.
 // Carbon supplies the operations; the host owns this once-per-module-instance choice.
-import { Matrix } from "./matrix.js";
-import { Quaternion } from "./quaternion.js";
-import { Vector2 } from "./vector2.js";
-import { Vector3 } from "./vector3.js";
-import { Vector4 } from "./vector4.js";
-import { Plane } from "./plane.js";
-import { Sphere } from "./sphere.js";
-import { AxisAlignedBox } from "./axisAlignedBox.js";
-import { AxisAlignedEllipsoid } from "./axisAlignedEllipsoid.js";
-import { Ray } from "./ray.js";
-import { Color } from "./color.js";
-import { Float_16, Vector2_16, Vector3_16, Vector4_16 } from "./float16.js";
-import * as triMath from "./triMath.js";
-import * as triUtil from "./triUtil.js";
+import { AxisAlignedBox } from "./AxisAlignedBox.js";
+import { AxisAlignedEllipsoid } from "./AxisAlignedEllipsoid.js";
+import { Color } from "./Color.js";
+import { Float4x3 } from "./Float4x3.js";
+import { Float_16 } from "./Float_16.js";
+import { Matrix } from "./Matrix.js";
+import { Matrix4d } from "./Matrix4d.js";
+import { Plane } from "./Plane.js";
+import { Quaternion } from "./Quaternion.js";
+import { Ray } from "./Ray.js";
+import { Sphere } from "./Sphere.js";
+import { TriPerlinNoise } from "./TriPerlinNoise.js";
+import { Vector2 } from "./Vector2.js";
+import { Vector2_16 } from "./Vector2_16.js";
+import { Vector3 } from "./Vector3.js";
+import { Vector3_16 } from "./Vector3_16.js";
+import { Vector4 } from "./Vector4.js";
+import { Vector4_16 } from "./Vector4_16.js";
+import * as scalar from "./scalar.js";
 import * as boundingBox from "./boundingBox.js";
 import * as boundingSphere from "./boundingSphere.js";
-import * as matrixUtils from "./matrixUtils.js";
 import * as tangents from "./tangents.js";
 
 let initialized;
@@ -63,9 +67,9 @@ export function initializeMath(options = {})
         throw error;
     }
     initialized = {
-        precision, Matrix, Quaternion, Vector2, Vector3, Vector4, Plane, Sphere,
-        AxisAlignedBox, AxisAlignedEllipsoid, Ray, Color, Float_16, Vector2_16, Vector3_16, Vector4_16,
-        triMath, triUtil, boundingBox, boundingSphere, matrixUtils, Float4x3: matrixUtils.Float4x3, tangents
+        precision, AxisAlignedBox, AxisAlignedEllipsoid, Color, Float4x3, Float_16, Matrix, Matrix4d, Plane, Quaternion,
+        Ray, Sphere, TriPerlinNoise, Vector2, Vector2_16, Vector3, Vector3_16, Vector4, Vector4_16, scalar, boundingBox,
+        boundingSphere, tangents
     };
     return initialized;
 }

@@ -1,7 +1,7 @@
 ﻿import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Ray } from "../src/ray.js";
-import { AxisAlignedBox } from "../src/axisAlignedBox.js";
+import { Ray } from "../src/Ray.js";
+import { AxisAlignedBox } from "../src/AxisAlignedBox.js";
 
 // Contract tests for the literal Ray port (Carbon's Ray is a plain aggregate; no gtest exists)
 describe("Ray", () =>

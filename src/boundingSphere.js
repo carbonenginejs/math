@@ -2,15 +2,14 @@
 // (trinity/trinity/Utilities/BoundingSphere.h, BoundingSphere.cpp).
 // BoundingSphere.h is a home for free functions over Vector4 spheres (center xyz,
 // radius w), so this module is a camelCase namespace. Carbon's argument order is kept,
-// including the output sphere after the inputs (`boundingSphereUpdate__Pos( pos, sphere )`).
+// including the output sphere after the inputs (`updatePoint( pos, sphere )`).
 // Vector3d/Vector4d are Float64Array; points are arrays of Vector3 (Carbon's
 // `Vector3 const**`).
-// Overloads are split by a discriminator suffix (`carbonName__Discriminator`); the bare name routes by an exact argument count,
-// length or array type, and engine code calls the specific names.
+// Each of Carbon's overloads has its own name: the form taking the class shape is unsuffixed, and each other form
+// says what it takes (`update`, `updatePoint`; `fromPoints`, `fromPointsVector4d`, `fromTwoPoints`).
 
-import { Vector3 } from "./vector3.js";
-import { Matrix } from "./matrix.js";
-import { triVectorIsIdentical } from "./triMath.js";
+import { Matrix } from "./Matrix.js";
+import { Vector3 } from "./Vector3.js";
 
 const f32 = Math.fround;
 
@@ -20,7 +19,7 @@ const f32 = Math.fround;
  * @param {Float32Array} sphere
  * @returns {Float32Array} a view of sphere[0..2]
  */
-export function boundingSphereGetCenter(sphere)
+export function viewCenter(sphere)
 {
     return sphere.subarray(0, 3);
 } // BoundingSphere.h:8
@@ -29,7 +28,7 @@ export function boundingSphereGetCenter(sphere)
  * Carbon: BoundingSphereInitialize (BoundingSphere.cpp:9-12)
  * @param {Float32Array} sphere - receives (0, 0, 0, 0)
  */
-export function boundingSphereInitialize(sphere)
+export function initialize(sphere)
 {
     sphere[0] = 0.0;
     sphere[1] = 0.0;
@@ -43,7 +42,7 @@ export function boundingSphereInitialize(sphere)
  * @param {Float32Array} pos
  * @returns {boolean} |pos - center|^2 <= r^2 + 1e-4
  */
-export function boundingSphereIsInside(sphere, pos)
+export function isInside(sphere, pos)
 {
     const radiusEpsilon = f32(1e-4);
     const dx = f32(pos[0] - sphere[0]), dy = f32(pos[1] - sphere[1]), dz = f32(pos[2] - sphere[2]);
@@ -56,7 +55,7 @@ export function boundingSphereIsInside(sphere, pos)
  * @param {Float32Array} testSphere
  * @returns {boolean}
  */
-export function boundingSphereIsSphereInside(parentSphere, testSphere)
+export function isSphereInside(parentSphere, testSphere)
 {
     if (parentSphere[3] < testSphere[3])
     {
@@ -68,31 +67,14 @@ export function boundingSphereIsSphereInside(parentSphere, testSphere)
 } // BoundingSphere.cpp:21
 
 /**
- * Carbon: BoundingSphereUpdate (BoundingSphere.h:16-17)
- * Routes Carbon's two overloads by the first argument's exact length: 3 to
- * boundingSphereUpdate__Pos, 4 to boundingSphereUpdate__AddSphere; any other throws.
- * @param {Float32Array} a - pos, or addSphere
- * @param {Float32Array} sphere - updated in place
- */
-export function boundingSphereUpdate(a, sphere)
-{
-    switch (a.length)
-    {
-        case 3: return boundingSphereUpdate__Pos(a, sphere);
-        case 4: return boundingSphereUpdate__AddSphere(a, sphere);
-    }
-    throw new TypeError(`boundingSphereUpdate: no Carbon overload takes a ${a.length}-component first argument.`);
-}
-
-/**
  * Carbon: BoundingSphereUpdate( const Vector3& pos, Vector4& sphere ) (BoundingSphere.cpp:33-47)
  * Grows the sphere just enough to include pos.
  * @param {Float32Array} pos
  * @param {Float32Array} sphere - updated in place
  */
-export function boundingSphereUpdate__Pos(pos, sphere)
+export function updatePoint(pos, sphere)
 {
-    if (boundingSphereIsInside(sphere, pos))
+    if (isInside(sphere, pos))
     {
         return;
     }
@@ -111,13 +93,13 @@ export function boundingSphereUpdate__Pos(pos, sphere)
  * @param {Float32Array} addSphere
  * @param {Float32Array} resultSphere - updated in place
  */
-export function boundingSphereUpdate__AddSphere(addSphere, resultSphere)
+export function update(addSphere, resultSphere)
 {
-    if (boundingSphereIsSphereInside(resultSphere, addSphere))
+    if (isSphereInside(resultSphere, addSphere))
     {
         return;
     }
-    if (boundingSphereIsSphereInside(addSphere, resultSphere))
+    if (isSphereInside(addSphere, resultSphere))
     {
         resultSphere.set(addSphere.subarray(0, 4));
         return;
@@ -138,11 +120,11 @@ export function boundingSphereUpdate__AddSphere(addSphere, resultSphere)
  * @param {Float32Array} resultSphere
  * @param {boolean} update
  */
-export function boundingSphereSetOrUpdate(addSphere, resultSphere, update)
+export function setOrUpdate(addSphere, resultSphere, update)
 {
     if (update)
     {
-        boundingSphereUpdate__AddSphere(addSphere, resultSphere);
+        update(addSphere, resultSphere);
     }
     else
     {
@@ -156,7 +138,7 @@ export function boundingSphereSetOrUpdate(addSphere, resultSphere, update)
  * @param {Float32Array} tf
  * @param {Float32Array} sphere - updated in place
  */
-export function boundingSphereTransform(tf, sphere)
+export function transform(tf, sphere)
 {
     const { vec3_0 } = scratch;
     vec3_0[0] = sphere[0];
@@ -180,7 +162,7 @@ export function boundingSphereTransform(tf, sphere)
  * @param {Float32Array} offset
  * @param {Float32Array} sphere - updated in place
  */
-export function boundingSphereTranslate(offset, sphere)
+export function translate(offset, sphere)
 {
     sphere[0] += offset[0];
     sphere[1] += offset[1];
@@ -194,7 +176,7 @@ export function boundingSphereTranslate(offset, sphere)
  * @param {Float32Array} maxBounds
  * @returns {boolean} true when the squared distance to the box is at most r^2
  */
-export function intersectSphereAxisAlignedBox(sphere, minBounds, maxBounds)
+export function intersectAxisAlignedBox(sphere, minBounds, maxBounds)
 {
     let d2 = 0.0;
     for (let i = 0; i < 3; ++i)
@@ -215,24 +197,8 @@ export function intersectSphereAxisAlignedBox(sphere, minBounds, maxBounds)
 } // BoundingSphere.cpp:87
 
 /**
- * Carbon: IntersectEllipsoidRay (BoundingSphere.h:26-27)
- * Routes Carbon's two overloads by argument count: 5 to intersectEllipsoidRay__Out,
- * 6 to intersectEllipsoidRay__T.
- * @returns {boolean}
- */
-export function intersectEllipsoidRay(out, a, b, c, d, e)
-{
-    switch (arguments.length)
-    {
-        case 5: return intersectEllipsoidRay__Out(out, a, b, c, d);
-        case 6: return intersectEllipsoidRay__T(out, a, b, c, d, e);
-    }
-    throw new TypeError(`intersectEllipsoidRay: no Carbon overload takes ${arguments.length} arguments.`);
-}
-
-/**
  * Carbon: IntersectEllipsoidRay( Vector3& out, center, radii, rayOrigin, rayDir ) (BoundingSphere.cpp:121-125)
- * Forwards to intersectEllipsoidRay__T with a discarded t, as Carbon does.
+ * Forwards to intersectEllipsoidRayDistance with a discarded t, as Carbon does.
  * @param {Float32Array} out - receives the hit point
  * @param {Float32Array} ellipsoidCenter
  * @param {Float32Array} ellipsoidRadii
@@ -240,9 +206,9 @@ export function intersectEllipsoidRay(out, a, b, c, d, e)
  * @param {Float32Array} rayDir
  * @returns {boolean}
  */
-export function intersectEllipsoidRay__Out(out, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir)
+export function intersectEllipsoidRay(out, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir)
 {
-    return intersectEllipsoidRay__T(out, scratch.t, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir);
+    return intersectEllipsoidRayDistance(out, scratch.t, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir);
 } // BoundingSphere.cpp:117
 
 /**
@@ -258,7 +224,7 @@ export function intersectEllipsoidRay__Out(out, ellipsoidCenter, ellipsoidRadii,
  * @param {Float32Array} rayDir
  * @returns {boolean} false when the ray's line misses (out and t untouched)
  */
-export function intersectEllipsoidRay__T(out, t, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir)
+export function intersectEllipsoidRayDistance(out, t, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir)
 {
     const { vs } = scratch;
     if (!ellipsoidRoots(vs, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir))
@@ -358,7 +324,7 @@ export function isPointInsideEllipsoid(ellipsoidCenter, ellipsoidRadii, point)
  * @param {Float32Array} maxBounds
  * @param {Float32Array|null} [tf=null] Carbon's default argument (BoundingSphere.h:20)
  */
-export function boundingSphereFromBox(sphere, minBounds, maxBounds, tf = null)
+export function fromBox(sphere, minBounds, maxBounds, tf = null)
 {
     const { vec3_0, vec3_1 } = scratch;
     Vector3.copy(vec3_0, minBounds);
@@ -380,29 +346,12 @@ export function boundingSphereFromBox(sphere, minBounds, maxBounds, tf = null)
 } // BoundingSphere.cpp:182
 
 /**
- * Carbon: BoundingSphereFromPoints (BoundingSphere.h:21-23, three overloads)
- * Routes by an exact check: a Vector3 third argument to
- * boundingSphereFromPoints__Point1Point2; a count with a Float64Array sphere to
- * boundingSphereFromPoints__Vector4d, otherwise to boundingSphereFromPoints__Vector4.
- */
-export function boundingSphereFromPoints(sphere, a, b)
-{
-    if (typeof b !== "number")
-    {
-        return boundingSphereFromPoints__Point1Point2(sphere, a, b);
-    }
-    return sphere instanceof Float64Array
-        ? boundingSphereFromPoints__Vector4d(sphere, a, b)
-        : boundingSphereFromPoints__Vector4(sphere, a, b);
-}
-
-/**
  * Carbon: BoundingSphereFromPoints( Vector4& sphere, point1, point2 ) (BoundingSphere.cpp:264-270)
  * @param {Float32Array} sphere - receives the sphere
  * @param {Float32Array} point1
  * @param {Float32Array} point2
  */
-export function boundingSphereFromPoints__Point1Point2(sphere, point1, point2)
+export function fromTwoPoints(sphere, point1, point2)
 {
     const radiusEpsilon = f32(1e-4);
     const { vec3_0 } = scratch;
@@ -422,11 +371,11 @@ export function boundingSphereFromPoints__Point1Point2(sphere, point1, point2)
  * @param {Array<Float32Array>} points - reordered in place for more than four points, as Carbon's
  * @param {number} pointsCount
  */
-export function boundingSphereFromPoints__Vector4(sphere, points, pointsCount)
+export function fromPoints(sphere, points, pointsCount)
 {
     const { sphere4d } = scratch;
     sphere4d.set(sphere.subarray(0, 4));
-    boundingSphereFromPoints__Vector4d(sphere4d, points, pointsCount);
+    fromPointsVector4d(sphere4d, points, pointsCount);
     sphere.set(sphere4d);
 } // BoundingSphere.cpp:266
 
@@ -440,7 +389,7 @@ export function boundingSphereFromPoints__Vector4(sphere, points, pointsCount)
  * @param {Array<Float32Array>} points
  * @param {number} pointsCount
  */
-export function boundingSphereFromPoints__Vector4d(sphere, points, pointsCount)
+export function fromPointsVector4d(sphere, points, pointsCount)
 {
     fromPointsAt(sphere, points, 0, pointsCount);
 }
@@ -557,7 +506,7 @@ function recurBoundingSphereCreate(mb, points, base, len, b)
             let isDuplicate = false;
             for (let j = 0; j < b; ++j)
             {
-                if (triVectorIsIdentical(p, points[base - j - 1]))
+                if (Vector3.equals(p, points[base - j - 1]))
                 {
                     isDuplicate = true;
                     break;

@@ -13,6 +13,7 @@
 export const random = {};
 
 const STATE_WORDS = 624;
+
 const TWIST_OFFSET = 397;
 
 /**

@@ -1,9 +1,9 @@
 // DirectXMath routines that Carbon's code calls directly and its own maths library does not wrap.
 // DirectXMath is a header of free functions, so this module is a camelCase namespace
-// (`directXMath.xmVector3Rotate`). Each XMVECTOR temporary is a float32 store, as the port's other DirectXMath
+// (`directXMath.vector3Rotate`). Each XMVECTOR temporary is a float32 store, as the port's other DirectXMath
 // routines keep them (boundingBox.js, XMVector3InverseRotate).
 
-import { Quaternion } from "./quaternion.js";
+import { Quaternion } from "./Quaternion.js";
 
 /** Float32 scratch for the XMVECTOR temporaries. */
 const scratch = {
@@ -26,7 +26,7 @@ const scratch = {
  * @param {ArrayLike<number>} rotationQuaternion The rotation quaternion.
  * @returns {Float32Array} out
  */
-export function xmVector3Rotate(out, v, rotationQuaternion)
+export function vector3Rotate(out, v, rotationQuaternion)
 {
     const { a, q, result } = scratch;
     a[0] = v[0];
@@ -41,3 +41,9 @@ export function xmVector3Rotate(out, v, rotationQuaternion)
     out[2] = result[2];
     return out;
 }
+
+const f32 = Math.fround;
+
+export const XM_PI = f32(3.141592654);
+
+export const XM_2PI = f32(6.283185307);

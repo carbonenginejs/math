@@ -5,8 +5,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Vector4 } from "../src/vector4.js";
-import { Vector3 } from "../src/vector3.js";
+import { Vector4 } from "../src/Vector4.js";
+import { Vector3 } from "../src/Vector3.js";
 
 test("Vector4Test.Constructors", () =>
 {

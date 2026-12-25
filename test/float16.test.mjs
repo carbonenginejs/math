@@ -7,7 +7,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Float_16, Vector2_16, Vector3_16, Vector4_16 } from "../src/float16.js";
+import { Float_16 } from "../src/Float_16.js";
+import { Vector2_16 } from "../src/Vector2_16.js";
+import { Vector3_16 } from "../src/Vector3_16.js";
+import { Vector4_16 } from "../src/Vector4_16.js";
 
 const f32 = Math.fround;
 const to16 = Float_16.float32To16;

@@ -8,12 +8,11 @@
 // JS has no fma: `fma( a, b, c )` is fround( a * b + c ). The float product is exact in a
 // double, so only the double-then-float rounding of the sum can differ from one fused rounding.
 
-import { Vector3 } from "./vector3.js";
-import { Quaternion } from "./quaternion.js";
+import { Quaternion } from "./Quaternion.js";
+import { Vector3 } from "./Vector3.js";
+import { XM_2PI, XM_PI } from "./directXMath.js";
 
 const f32 = Math.fround;
-const XM_PI = f32(3.141592654);
-const XM_2PI = f32(6.283185307);
 
 /**
  * Carbon: cmf::TangentCompression (mesh/include/cmf/tangents.h:35-41)
@@ -86,7 +85,7 @@ function packTangentsQuaternion(out, normal, tangent, bitangent)
     }
     mat4_0[15] = 1.0;
 
-    Quaternion.rotationQuaternion__Matrix(quat_0, mat4_0);
+    Quaternion.fromMatrix(quat_0, mat4_0);
     Quaternion.normalize(quat_0, quat_0);
     if (quat_0[3] < 0.0)
     {

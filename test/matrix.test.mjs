@@ -350,7 +350,7 @@ describe("Matrix", () =>
 
     test("MatrixIdentity", () =>
     {
-        const mat2 = Matrix.identityMatrix(new Float32Array(16));
+        const mat2 = Matrix.identity(new Float32Array(16));
         for (let i = 0; i < 4; ++i)
         {
             for (let j = 0; j < 4; ++j)
@@ -433,16 +433,16 @@ describe("Matrix", () =>
     {
         const mat1 = Matrix.create();
         const mat2 = new Float32Array(16);
-        const det1 = Matrix.inverse__Det(mat2, mat1);
+        const det1 = Matrix.invertDeterminant(mat2, mat1);
         assert.ok(det1);
         assert.strictEqual(det1, 1);
         assert.ok(Matrix.exactEquals(mat2, mat1));
 
         const mat3 = new Float32Array(16);
-        assert.ok(Matrix.inverse__Det(mat3, mat1));
+        assert.ok(Matrix.invertDeterminant(mat3, mat1));
         assert.ok(Matrix.exactEquals(mat3, mat1));
 
-        let mat4 = Matrix.inverse(new Float32Array(16), mat1);
+        let mat4 = Matrix.invert(new Float32Array(16), mat1);
         assert.ok(Matrix.exactEquals(mat4, mat1));
 
         const mat6 = m4(
@@ -459,21 +459,21 @@ describe("Matrix", () =>
         // gtest compared these with EXPECT_EQ on float-computed values; JS
         // computes in double before the Float32 store, so the honest
         // equivalent here is EXPECT_FLOAT_EQ tolerance.
-        const det2 = Matrix.inverse__Det(mat2, mat6);
+        const det2 = Matrix.invertDeterminant(mat2, mat6);
         assert.ok(det2);
         closeTo(det2, 6.260443210601807);
         expectMatrixEq(mat6inv, mat2);
 
-        assert.ok(Matrix.inverse__Det(mat3, mat6));
+        assert.ok(Matrix.invertDeterminant(mat3, mat6));
         expectMatrixEq(mat6inv, mat3);
 
-        mat4 = Matrix.inverse(new Float32Array(16), mat6);
+        mat4 = Matrix.invert(new Float32Array(16), mat6);
         expectMatrixEq(mat6inv, mat4);
     });
 
     test("MatrixScaling", () =>
     {
-        const mat2 = Matrix.scalingMatrix(new Float32Array(16), 4, 3, 2);
+        const mat2 = Matrix.fromScalingValues(new Float32Array(16), 4, 3, 2);
         for (let i = 0; i < 4; ++i)
         {
             for (let j = 0; j < 4; ++j)
@@ -485,7 +485,7 @@ describe("Matrix", () =>
 
     test("MatrixTranslation", () =>
     {
-        const mat2 = Matrix.translationMatrix(new Float32Array(16), 4, 3, 2);
+        const mat2 = Matrix.fromTranslationValues(new Float32Array(16), 4, 3, 2);
         for (let i = 0; i < 4; ++i)
         {
             for (let j = 0; j < 4; ++j)
@@ -510,7 +510,7 @@ describe("Matrix", () =>
             0, -0.29552021622657776, 0.9553365111351013, 0,
             0, 0, 0, 1);
 
-        expectMatrixEq(rot03, Matrix.rotationXMatrix(new Float32Array(16), 0.3));
+        expectMatrixEq(rot03, Matrix.fromXRotation(new Float32Array(16), 0.3));
     });
 
     test("MatrixRotationY", () =>
@@ -521,7 +521,7 @@ describe("Matrix", () =>
             0.3894183337688446, 0, 0.9210609793663025, 0,
             0, 0, 0, 1);
 
-        expectMatrixEq(rot04, Matrix.rotationYMatrix(new Float32Array(16), 0.4));
+        expectMatrixEq(rot04, Matrix.fromYRotation(new Float32Array(16), 0.4));
     });
 
     test("MatrixRotationZ", () =>
@@ -532,7 +532,7 @@ describe("Matrix", () =>
             0, 0, 1, 0,
             0, 0, 0, 1);
 
-        expectMatrixEq(rot05, Matrix.rotationZMatrix(new Float32Array(16), 0.5));
+        expectMatrixEq(rot05, Matrix.fromZRotation(new Float32Array(16), 0.5));
     });
 
     test("MatrixRotationAxis", () =>
@@ -544,7 +544,7 @@ describe("Matrix", () =>
             0.16753295063972473, -0.059839606285095215, 0.9840487241744995, 0,
             0, 0, 0, 1);
 
-        expectMatrixEq(result, Matrix.rotationMatrix(new Float32Array(16), axis, 0.3));
+        expectMatrixEq(result, Matrix.fromAxisAngle(new Float32Array(16), axis, 0.3));
     });
 
     test("MatrixRotationQuaternion", () =>
@@ -556,7 +556,7 @@ describe("Matrix", () =>
             22, 4, -9, 0,
             0, 0, 0, 1);
 
-        expectMatrixEq(result, Matrix.rotationMatrix(new Float32Array(16), q2));
+        expectMatrixEq(result, Matrix.fromQuat(new Float32Array(16), q2));
     });
 
     // --- sanity additions beyond the gtest ports (3 of the allowed 5) ---
@@ -565,9 +565,9 @@ describe("Matrix", () =>
     {
         // Carbon row-vector: S(2,3,4) * T(1,2,3) * T(10,20,30) scales first,
         // then translates twice: diag(2,3,4), row 4 = (11, 22, 33, 1).
-        const s = Matrix.scalingMatrix(new Float32Array(16), 2, 3, 4);
-        const t1 = Matrix.translationMatrix(new Float32Array(16), 1, 2, 3);
-        const t2 = Matrix.translationMatrix(new Float32Array(16), 10, 20, 30);
+        const s = Matrix.fromScalingValues(new Float32Array(16), 2, 3, 4);
+        const t1 = Matrix.fromTranslationValues(new Float32Array(16), 1, 2, 3);
+        const t2 = Matrix.fromTranslationValues(new Float32Array(16), 10, 20, 30);
         const out = Matrix.multiply(new Float32Array(16), s, t1);
         Matrix.multiply(out, out, t2);
         const expected = m4(
@@ -581,9 +581,9 @@ describe("Matrix", () =>
     test("sanity: decompose recovers transformationMatrix inputs", () =>
     {
         const scaling = new Float32Array([2, 3, 4]);
-        const rotation = Quaternion.rotationQuaternion(Quaternion.create(), new Float32Array([0, 0, 1]), 0.5);
+        const rotation = Quaternion.setAxisAngle(Quaternion.create(), new Float32Array([0, 0, 1]), 0.5);
         const translation = new Float32Array([5, 6, 7]);
-        const m = Matrix.transformationMatrix(new Float32Array(16), scaling, rotation, translation);
+        const m = Matrix.fromScalingRotationTranslation(new Float32Array(16), scaling, rotation, translation);
 
         const outS = new Float32Array(3);
         const outR = new Float32Array(4);
@@ -602,10 +602,10 @@ describe("Matrix", () =>
 
     test("sanity: transformCoords strided batch matches transformCoord", () =>
     {
-        const m = Matrix.transformationMatrix(
+        const m = Matrix.fromScalingRotationTranslation(
             new Float32Array(16),
             new Float32Array([2, 3, 4]),
-            Quaternion.rotationQuaternion(Quaternion.create(), new Float32Array([1, 2, 3]), 0.7),
+            Quaternion.setAxisAngle(Quaternion.create(), new Float32Array([1, 2, 3]), 0.7),
             new Float32Array([5, -6, 7]));
         const input = new Float32Array(2 + 3 * 5);
         const points = [[1, 2, 3], [-4, 5, -6], [0.5, -0.25, 8]];
@@ -633,40 +633,14 @@ describe("overload variants", () =>
         const m = m4(2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 8, 0, 1, 2, 3, 1);
         const viaOut = new Float32Array(16);
         const viaDet = new Float32Array(16);
-        assert.strictEqual(Matrix.inverse__Out(viaOut, m), true);
-        Matrix.inverse__Det(viaDet, m);
+        assert.strictEqual(Matrix.tryInvert(viaOut, m), true);
+        Matrix.invertDeterminant(viaDet, m);
         assert.ok(Matrix.exactEquals(viaOut, viaDet));
         const singular = new Float32Array(16);
         const out = new Float32Array(16).fill(5);
-        assert.strictEqual(Matrix.inverse__Out(out, singular), false);
+        assert.strictEqual(Matrix.tryInvert(out, singular), false);
         assert.ok(out.every(x => x === 5));
     });
 
-    test("each router returns exactly what its specific variant returns", () =>
-    {
-        const v = new Float32Array([2, -3, 0.5]);
-        const q = Quaternion.normalize(new Float32Array(4), new Float32Array([0.1, 0.2, 0.3, 0.9]));
-        const m = m4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
-        const pairs = [
-            [ Matrix.translationMatrix(new Float32Array(16), 2, -3, 0.5), Matrix.translationMatrix__XYZ(new Float32Array(16), 2, -3, 0.5) ],
-            [ Matrix.translationMatrix(new Float32Array(16), v), Matrix.translationMatrix__Vector3(new Float32Array(16), v) ],
-            [ Matrix.scalingMatrix(new Float32Array(16), 2, -3, 0.5), Matrix.scalingMatrix__XYZ(new Float32Array(16), 2, -3, 0.5) ],
-            [ Matrix.scalingMatrix(new Float32Array(16), v), Matrix.scalingMatrix__Vector3(new Float32Array(16), v) ],
-            [ Matrix.rotationMatrix(new Float32Array(16), q), Matrix.rotationMatrix__Quaternion(new Float32Array(16), q) ],
-            [ Matrix.rotationMatrix(new Float32Array(16), v, 0.7), Matrix.rotationMatrix__AxisAngle(new Float32Array(16), v, 0.7) ],
-            [ Matrix.transform(new Float32Array(4), new Float32Array([1, 2, 3, 4]), m), Matrix.transform__Vector4(new Float32Array(4), new Float32Array([1, 2, 3, 4]), m) ],
-            [ Matrix.transform(new Float32Array(4), v, m), Matrix.transform__Vector3(new Float32Array(4), v, m) ],
-            [ Matrix.transform(new Float32Array(4), new Float32Array([1, 2]), m), Matrix.transform__Vector2(new Float32Array(4), new Float32Array([1, 2]), m) ]
-        ];
-        for (const [ routed, specific ] of pairs)
-        {
-            assert.deepStrictEqual(Array.from(routed), Array.from(specific));
-        }
-    });
 
-    test("transform throws for a point length no Carbon overload takes", () =>
-    {
-        assert.throws(() => Matrix.transform(new Float32Array(4), new Float32Array(5), Matrix.create()), TypeError);
-        assert.throws(() => Matrix.transform(new Float32Array(4), new Float32Array(1), Matrix.create()), TypeError);
-    });
 });

@@ -7,7 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Vector3 } from "../src/vector3.js";
+import { Vector3 } from "../src/Vector3.js";
 
 const f32 = Math.fround;
 
@@ -173,7 +173,7 @@ test("Vector3Test.Vec3Minimize", () =>
     const a = Vector3.fromValues(14, 2, 53);
     const b = Vector3.fromValues(3, 32, 4);
 
-    const c = Vector3.minimize(Vector3.create(), a, b);
+    const c = Vector3.min(Vector3.create(), a, b);
     assert.equal(c[0], 3);
     assert.equal(c[1], 2);
     assert.equal(c[2], 4);
@@ -184,7 +184,7 @@ test("Vector3Test.Vec3Maximize", () =>
     const a = Vector3.fromValues(14, 2, 53);
     const b = Vector3.fromValues(3, 32, 4);
 
-    const c = Vector3.maximize(Vector3.create(), a, b);
+    const c = Vector3.max(Vector3.create(), a, b);
     assert.equal(c[0], 14);
     assert.equal(c[1], 32);
     assert.equal(c[2], 53);

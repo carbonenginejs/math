@@ -9,14 +9,14 @@ const closeTo = (actual, expected, tolerance = 1e-6) =>
 
 test("xmVector3Rotate: the identity leaves a vector as it is", () =>
 {
-    const out = directXMath.xmVector3Rotate(Vector3.create(), Vector3.fromValues(1, 2, 3), Quaternion.create());
+    const out = directXMath.vector3Rotate(Vector3.create(), Vector3.fromValues(1, 2, 3), Quaternion.create());
     assert.deepEqual(Array.from(out), [ 1, 2, 3 ]);
 });
 
 test("xmVector3Rotate: a quarter turn about +Y takes +X to -Z", () =>
 {
-    const q = Quaternion.rotationQuaternion__AxisAngle(Quaternion.create(), Vector3.fromValues(0, 1, 0), Math.PI / 2);
-    closeTo(directXMath.xmVector3Rotate(Vector3.create(), Vector3.fromValues(1, 0, 0), q), [ 0, 0, -1 ]);
+    const q = Quaternion.setAxisAngle(Quaternion.create(), Vector3.fromValues(0, 1, 0), Math.PI / 2);
+    closeTo(directXMath.vector3Rotate(Vector3.create(), Vector3.fromValues(1, 0, 0), q), [ 0, 0, -1 ]);
 });
 
 test("xmVector3Rotate agrees with the rotation matrix of the same quaternion, and may write over its input", () =>
@@ -28,11 +28,11 @@ test("xmVector3Rotate agrees with the rotation matrix of the same quaternion, an
     {
         const q = Quaternion.normalize(Quaternion.create(), Quaternion.set(Quaternion.create(), next(), next(), next(), next()));
         const v = Vector3.fromValues(next() * 10, next() * 10, next() * 10);
-        Matrix.rotationMatrix__Quaternion(m, q);
+        Matrix.fromQuat(m, q);
         Matrix.transformNormal(viaMatrix, v, m);
-        const rotated = directXMath.xmVector3Rotate(Vector3.create(), v, q);
+        const rotated = directXMath.vector3Rotate(Vector3.create(), v, q);
         closeTo(rotated, viaMatrix, 1e-5);
-        directXMath.xmVector3Rotate(v, v, q);
+        directXMath.vector3Rotate(v, v, q);
         assert.deepEqual(Array.from(v), Array.from(rotated));
     }
 });

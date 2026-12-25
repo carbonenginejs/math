@@ -18,9 +18,9 @@ npm install @carbonenginejs/math
 ```js
 import { Matrix, Quaternion, Vector3 } from "@carbonenginejs/math";
 
-const rotation = Quaternion.rotationQuaternion__AxisAngle(Quaternion.create(), Vector3.fromValues(0, 1, 0), Math.PI / 2);
-const local = Matrix.transformationMatrix(Matrix.create(), Vector3.fromValues(1, 1, 1), rotation, Vector3.fromValues(0, 0, 5));
-const parent = Matrix.translationMatrix__XYZ(Matrix.create(), 10, 0, 0);
+const rotation = Quaternion.setAxisAngle(Quaternion.create(), Vector3.fromValues(0, 1, 0), Math.PI / 2);
+const local = Matrix.fromScalingRotationTranslation(Matrix.create(), Vector3.fromValues(1, 1, 1), rotation, Vector3.fromValues(0, 0, 5));
+const parent = Matrix.fromTranslationValues(Matrix.create(), 10, 0, 0);
 const world = Matrix.multiply(Matrix.create(), local, parent); // Carbon: local * parent, local first
 ```
 

@@ -1,0 +1,325 @@
+// scalar: Carbon's maths on plain numbers: TriMath's typeless functions and constants
+// (trinity/trinity/include/TriMath.h) and TriUtil's gamma conversions (trinity/trinity/TriUtil.h).
+
+import { XM_PI } from "./directXMath.js";
+
+const f32 = Math.fround;
+
+/** Carbon: TRI_PI (Include/TriMath.h:243) */
+export const PI = f32(3.141592654);
+
+/** Carbon: TRI_1BYPI (Include/TriMath.h:244) */
+export const ONE_BY_PI = f32(0.318309886);
+
+/** Carbon: TRI_2PI (Include/TriMath.h:245) */
+export const TWO_PI = f32(6.283185307);
+
+/** Carbon: TRI_PIBY2 (Include/TriMath.h:246) */
+export const PI_BY_2 = f32(1.570796327);
+
+/** Carbon: TRI_E (Include/TriMath.h:247) */
+export const E = f32(2.718281828);
+
+/** Carbon: TRI_SQRT2 (Include/TriMath.h:248) */
+export const SQRT2 = f32(1.414213562);
+
+/** Carbon: TRI_SQRT3 (Include/TriMath.h:249) */
+export const SQRT3 = f32(1.732050807);
+
+// ------------------------------------------------------------------------------------
+// Float extensions
+// ------------------------------------------------------------------------------------
+
+// TriRandomSeed/TriFloatRandom01 call the C runtime's srand/rand. This is the MSVC CRT
+// generator the Windows client links (state * 214013 + 2531011, bits 16-30, RAND_MAX
+// 32767, initial state 1); other platforms' CRTs produce other sequences. Carbon's state
+// is per thread; JS has one thread per realm, so it is one module state.
+let crtRandState = 1;
+
+const RAND_MAX = 32767;
+
+/**
+ * Carbon: TriRandomSeed (TriMath.cpp:209-212)
+ * @param {number} seed - unsigned int
+ */
+export function crtSeed(seed)
+{
+    crtRandState = seed >>> 0;
+} // TriMath.cpp:209
+
+/**
+ * Carbon: TriFloatRandom01 (TriMath.cpp:214-217)
+ * @returns {number} rand() / RAND_MAX, in [0, 1]
+ */
+export function crtRandom01()
+{
+    crtRandState = (Math.imul(crtRandState, 214013) + 2531011) >>> 0;
+    return f32(f32((crtRandState >>> 16) & 0x7fff) / f32(RAND_MAX));
+} // TriMath.cpp:214
+
+/**
+ * Carbon: TriFloatSign (TriMath.cpp:219-226)
+ * @param {number} f
+ * @returns {number} -1 when f < 0, otherwise 1 (including -0 and NaN)
+ */
+export function sign(f)
+{
+    if (f < 0.0)
+    {
+        return -1.0;
+    }
+    return 1.0;
+} // TriMath.cpp:219
+
+/**
+ * Carbon: TriFloatRandomGauss (TriMath.cpp:228-239)
+ * Quirk (TriMath.cpp:228-239; Carbon known defect CE-482), reproduced: the guard `rand1 < 1e-100` stores the double
+ * 1e-100 into a float, which rounds to 0, so a zero draw still reaches log(0) and returns an infinite
+ * (or NaN) sample. The radius uses pow(r, 0.75), not Box-Muller's sqrt (pow 0.5), so the
+ * spread is not the requested deviation.
+ * @param {number} mu
+ * @param {number} deviation
+ * @returns {number}
+ */
+export function crtRandomGauss(mu, deviation)
+{
+    let rand1 = crtRandom01();
+    if (rand1 < 1e-100)
+    {
+        rand1 = f32(1e-100);
+    }
+    rand1 = f32(-2.0 * Math.log(rand1));
+    const rand2 = f32(crtRandom01() * TWO_PI);
+    return f32(mu + deviation * Math.pow(rand1, 0.75) * Math.cos(rand2));
+} // TriMath.cpp:228
+
+/**
+ * Carbon: IsFinite( float value ) (TriMath.cpp:884-889)
+ * @param {number} value
+ * @returns {boolean} false for NaN and either infinity
+ */
+export function isFinite(value)
+{
+    return value === value && value !== Infinity && value !== -Infinity;
+} // TriMath.cpp:884
+
+/**
+ * Carbon: TriClamp (TriMath.cpp:896-902)
+ * @param {number} f
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ */
+export function clamp(f, min, max)
+{
+    return (f < min) ? min : ((f > max) ? max : f);
+} // TriMath.cpp:896
+
+/**
+ * Carbon: ClampInt (TriMath.cpp:904-910)
+ * Arguments convert to int32_t, as the C++ parameters do.
+ * @param {number} f
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ */
+export function clampInt(f, min, max)
+{
+    f |= 0;
+    min |= 0;
+    max |= 0;
+    return (f < min) ? min : ((f > max) ? max : f);
+} // TriMath.cpp:904
+
+/**
+ * Carbon: ClampUInt (TriMath.cpp:912-918)
+ * Arguments convert to uint32_t, as the C++ parameters do.
+ * @param {number} f
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ */
+export function clampUint(f, min, max)
+{
+    f >>>= 0;
+    min >>>= 0;
+    max >>>= 0;
+    return (f < min) ? min : ((f > max) ? max : f);
+} // TriMath.cpp:912
+
+/**
+ * Carbon: Lerp (TriMath.cpp:920-926)
+ * @param {number} min
+ * @param {number} max
+ * @param {number} s
+ * @returns {number} min + s * (max - min)
+ */
+export function lerp(min, max, s)
+{
+    return f32(min + s * (max - min));
+} // TriMath.cpp:920
+
+/**
+ * Carbon: Hermite (TriMath.cpp:928-949)
+ * Hermite segment from v1 (out-tangent r) to v2 (in-tangent l) over dt, evaluated at t.
+ * @param {number} v1
+ * @param {number} r
+ * @param {number} v2
+ * @param {number} l
+ * @param {number} t
+ * @param {number} dt
+ * @returns {number}
+ */
+export function hermite(v1, r, v2, l, t, dt)
+{
+    const _1_T = f32(1.0 / dt);
+    const _1_T2 = f32(_1_T * _1_T);
+    const t2 = f32(t * t);
+    const t2_T = f32(t2 * _1_T);
+    const t3_T2 = f32(t2 * t * _1_T2);
+    const _2t3_T3 = f32(2.0 * t3_T2 * _1_T);
+    const _3t2_T2 = f32(3.0 * t2 * _1_T2);
+    return f32(v1 * (_2t3_T3 - _3t2_T2 + 1.0) +
+        v2 * (-_2t3_T3 + _3t2_T2) +
+        r * (t3_T2 - t2_T - t2_T + t) +
+        l * (t3_T2 - t2_T));
+} // TriMath.cpp:928
+
+/**
+ * Carbon: TriLinearize (TriMath.cpp:951-954)
+ * @param {number} min
+ * @param {number} max
+ * @param {number} v
+ * @returns {number} (v - min) / (max - min), clamped to [0, 1]
+ */
+export function linearize(min, max, v)
+{
+    return clamp(f32((v - min) / (max - min)), 0.0, 1.0);
+} // TriMath.cpp:951
+
+/**
+ * Carbon: SinSmooth (TriMath.cpp:956-961)
+ * @param {number} f - in [0, 1]
+ * @returns {number} in [0, 1]
+ */
+export function sinSmooth(f)
+{
+    const ret = f32(f * XM_PI - XM_PI / 2.0);
+    return f32(Math.sin(ret) / 2.0 + 0.5);
+} // TriMath.cpp:956
+
+/**
+ * Carbon: CubicInterpolate (TriMath.cpp:963-966)
+ * Catmull-Rom through p0..p1 at s, with neighbours pm1 and p2.
+ * @param {number} pm1
+ * @param {number} p0
+ * @param {number} p1
+ * @param {number} p2
+ * @param {number} s
+ * @returns {number}
+ */
+export function cubicInterpolate(pm1, p0, p1, p2, s)
+{
+    return f32(p0 + 0.5 * s * (p1 - pm1 + s * (2.0 * pm1 - 5.0 * p0 + 4.0 * p1 - p2 + s * (3.0 * (p0 - p1) + p2 - pm1))));
+} // TriMath.cpp:963
+
+// ------------------------------------------------------------------------------------
+// Random functions: a small LCG, state jran
+// ------------------------------------------------------------------------------------
+
+let jran = 1234;
+
+/**
+ * Carbon: TriSrand( Be::Time seed ) (TriMath.cpp:972-975)
+ * uint32_t(seed) keeps the tick count's low 32 bits; for integer ticks below 2^53 that
+ * is exactly `>>> 0`, so this returns scalar.lcgSeed's call.
+ * @param {number} seed - Blue ticks
+ */
+export function lcgSeedTime(seed)
+{
+    lcgSeed(seed);
+} // TriMath.cpp:972
+
+/**
+ * Carbon: TriSrand( uint32_t seed ) (TriMath.cpp:977-980)
+ * @param {number} seed
+ */
+export function lcgSeed(seed)
+{
+    jran = (seed >>> 0) % 714025;
+} // TriMath.cpp:977
+
+/** Advances jran: jran = (jran << 12 + 150889) % 714025; jran < 2^20, so no 32-bit wrap */
+function advanceJran()
+{
+    jran = (jran * 4096 + 150889) % 714025;
+}
+
+/**
+ * Carbon: TriRand (TriMath.cpp:982-988)
+ * @returns {number} in [0, 1)
+ */
+export function lcgRandom01()
+{
+    advanceJran();
+    return f32(jran / 714025.0);
+} // TriMath.cpp:982
+
+/**
+ * Carbon: TriRandInt( int hi ) (TriMath.cpp:990-996)
+ * `hi * jran` mixes int and uint32_t, so C++ multiplies and divides unsigned and
+ * converts back to int; reproduced with 32-bit wrap.
+ * @param {number} hi
+ * @returns {number} in [0, hi) for 0 <= hi
+ */
+export function lcgRandomInt(hi)
+{
+    advanceJran();
+    return Math.floor((Math.imul(hi | 0, jran) >>> 0) / 714025) | 0;
+} // TriMath.cpp:990
+
+/**
+ * Carbon: TriRandInt( int lo, int hi ) (TriMath.cpp:998-1004)
+ * Unsigned arithmetic as scalar.lcgRandomInt, then + lo with 32-bit wrap.
+ * @param {number} lo
+ * @param {number} hi
+ * @returns {number} in [lo, hi) for lo <= hi
+ */
+export function lcgRandomIntRange(lo, hi)
+{
+    advanceJran();
+    return (Math.floor((Math.imul((hi - lo) | 0, jran) >>> 0) / 714025) + (lo | 0)) | 0;
+} // TriMath.cpp:998
+
+/**
+ * Carbon: TriRandGetSeed (TriMath.cpp:1006-1009)
+ * @returns {number} the current jran
+ */
+export function lcgGetSeed()
+{
+    return jran;
+} // TriMath.cpp:1006
+
+export const GAMMA_ENCODE = f32(0.454545);
+
+export const GAMMA_DECODE = f32(2.2);
+
+/**
+ * Carbon: TriLinearToGamma( float value ) (TriUtil.h:58-61)
+ * @param {number} value - linear
+ * @returns {number} pow(value, 0.454545f), gamma 2.2
+ */
+export function linearToGamma(value)
+{
+    return f32(Math.pow(f32(value), GAMMA_ENCODE));
+} // TriUtil.h:58
+
+/**
+ * Carbon: TriGammaToLinear( float value ) (TriUtil.h:136-139)
+ * @param {number} value - gamma 2.2
+ * @returns {number} pow(value, 2.2f), linear
+ */
+export function gammaToLinear(value)
+{
+    return f32(Math.pow(f32(value), GAMMA_DECODE));
+} // TriUtil.h:136

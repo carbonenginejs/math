@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Color } from "../src/color.js";
+import { Color } from "../src/Color.js";
 
 const f32 = Math.fround;
 

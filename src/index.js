@@ -10,31 +10,28 @@
 // vice versa; only the composition conventions differ (Carbon is row-vector,
 // v' = v * M, compositions read left-to-right in application order).
 //
-// triMath takes std::mt19937 from ./random.js, the one port of that engine.
-//
-// Carbon header homes for free functions are camelCase namespaces: triMath is
-// trinity/trinity/Include/TriMath.h (its one class, TriPerlinNoise, included), triUtil
-// TriUtil.h, and boundingBox, boundingSphere and matrixUtils the trinity Utilities headers
-// of those names (MatrixUtils.h's Float4x3 struct is a class).
 
-export * from "./matrix.js";
-export * from "./quaternion.js";
-export * from "./vector2.js";
-export * from "./vector3.js";
-export * from "./vector4.js";
-export * from "./plane.js";
-export * from "./sphere.js";
-export * from "./axisAlignedBox.js";
-export * from "./axisAlignedEllipsoid.js";
-export * from "./ray.js";
-export * from "./color.js";
-export * from "./float16.js";
-export * as triMath from "./triMath.js";
-export * as triUtil from "./triUtil.js";
+export * from "./AxisAlignedBox.js";
+export * from "./AxisAlignedEllipsoid.js";
+export * from "./Color.js";
+export * from "./Float4x3.js";
+export * from "./Float_16.js";
+export * from "./Matrix.js";
+export * from "./Matrix4d.js";
+export * from "./Plane.js";
+export * from "./Quaternion.js";
+export * from "./Ray.js";
+export * from "./Sphere.js";
+export * from "./TriPerlinNoise.js";
+export * from "./Vector2.js";
+export * from "./Vector2_16.js";
+export * from "./Vector3.js";
+export * from "./Vector3_16.js";
+export * from "./Vector4.js";
+export * from "./Vector4_16.js";
+export * as scalar from "./scalar.js";
 export * as boundingBox from "./boundingBox.js";
 export * as boundingSphere from "./boundingSphere.js";
-export * as matrixUtils from "./matrixUtils.js";
-export { Float4x3 } from "./matrixUtils.js";
 export * as tangents from "./tangents.js";
 export * as directXMath from "./directXMath.js";
 

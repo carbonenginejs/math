@@ -1,6 +1,6 @@
 ﻿import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { AxisAlignedBox } from "../src/axisAlignedBox.js";
+import { AxisAlignedBox } from "../src/AxisAlignedBox.js";
 
 function closeTo(expected, actual, tolerance, message)
 {

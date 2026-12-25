@@ -1,6 +1,6 @@
 ﻿import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Plane } from "../src/plane.js";
+import { Plane } from "../src/Plane.js";
 
 // EXPECT_FLOAT_EQ stand-in
 function closeTo(expected, actual, message)
@@ -95,19 +95,13 @@ describe("Plane", () =>
 
     it("Comparisons", () =>
     {
-        assert.ok(Plane.equals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 2, 3, 4)));
-        assert.ok(!Plane.equals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(3, 2, 3, 4)));
-        assert.ok(!Plane.equals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 0, 3, 4)));
-        assert.ok(!Plane.equals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 2, 0, 4)));
-        assert.ok(!Plane.equals(Plane.fromValues(1, 0, 3, 4), Plane.fromValues(1, 2, 3, 4)));
-        assert.ok(!Plane.equals(Plane.fromValues(1, 0, 3, 4), Plane.fromValues(1, 2, 3, 5)));
+        assert.ok(Plane.exactEquals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 2, 3, 4)));
+        assert.ok(!Plane.exactEquals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(3, 2, 3, 4)));
+        assert.ok(!Plane.exactEquals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 0, 3, 4)));
+        assert.ok(!Plane.exactEquals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 2, 0, 4)));
+        assert.ok(!Plane.exactEquals(Plane.fromValues(1, 0, 3, 4), Plane.fromValues(1, 2, 3, 4)));
+        assert.ok(!Plane.exactEquals(Plane.fromValues(1, 0, 3, 4), Plane.fromValues(1, 2, 3, 5)));
 
-        assert.ok(!Plane.notEquals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 2, 3, 4)));
-        assert.ok(Plane.notEquals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(3, 2, 3, 4)));
-        assert.ok(Plane.notEquals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 0, 3, 4)));
-        assert.ok(Plane.notEquals(Plane.fromValues(1, 2, 3, 4), Plane.fromValues(1, 2, 0, 4)));
-        assert.ok(Plane.notEquals(Plane.fromValues(1, 0, 3, 4), Plane.fromValues(1, 2, 3, 4)));
-        assert.ok(Plane.notEquals(Plane.fromValues(1, 0, 3, 4), Plane.fromValues(1, 2, 3, 5)));
     });
 
     it("PlaneDotCoord", () =>

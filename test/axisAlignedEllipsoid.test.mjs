@@ -1,6 +1,6 @@
 ﻿import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { AxisAlignedEllipsoid } from "../src/axisAlignedEllipsoid.js";
+import { AxisAlignedEllipsoid } from "../src/AxisAlignedEllipsoid.js";
 
 function closeTo(expected, actual, tolerance, message)
 {

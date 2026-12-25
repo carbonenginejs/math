@@ -14,12 +14,13 @@ that needs it. It imports nothing but its own modules.
 
 | Module | Carbon source | Holds |
 |---|---|---|
-| `matrix`, `quaternion`, `vector2`, `vector3`, `vector4` | `math` | `Matrix`, `Quaternion`, `Vector2`, `Vector3`, `Vector4` |
-| `plane`, `sphere`, `axisAlignedBox`, `axisAlignedEllipsoid`, `ray` | `math` | `Plane`, `Sphere`, `AxisAlignedBox`, `AxisAlignedEllipsoid`, `Ray` |
-| `color`, `float16` | `math` | `Color`; `Float_16` and the half vectors |
-| `triMath` | `trinity/Include/TriMath.h` | TriMath's free functions, `TriPerlinNoise` and the double-precision `Matrix4d` functions |
-| `triUtil` | `trinity/TriUtil.h` | the gamma conversions |
-| `boundingBox`, `boundingSphere`, `matrixUtils` | `trinity/Utilities` | the bounding helpers; `Float4x3` |
+| `Matrix`, `Quaternion`, `Vector2`, `Vector3`, `Vector4` | `math`; the TriMath and TriUtil functions on each type | the classes of the same names |
+| `Plane`, `Sphere`, `AxisAlignedBox`, `AxisAlignedEllipsoid`, `Ray` | `math` | the classes of the same names |
+| `Color`, `Float_16`, `Vector2_16`, `Vector3_16`, `Vector4_16` | `math` | `Color`; the half-precision float and vectors |
+| `Matrix4d`, `TriPerlinNoise` | `trinity/include/TriMath.h` | the double-precision matrix functions; one-dimensional Perlin noise |
+| `Float4x3` | `trinity/Utilities/MatrixUtils.h` | the 3x4 bone matrix |
+| `scalar` | `trinity/include/TriMath.h`, `trinity/TriUtil.h` | maths on plain numbers: TriMath's typeless functions and constants, and the gamma conversions |
+| `boundingBox`, `boundingSphere` | `trinity/Utilities` | the bounding helpers |
 | `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`) |
 | `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `xmVector3Rotate` |
 | `initialize` | ours | `initializeMath`, which selects the precision once |
@@ -30,11 +31,13 @@ The barrel (`@carbonenginejs/math`) exports every module but `random`, which has
 ## Conventions
 
 - **Names and arguments.** Each Carbon type is a class whose camelCase statics take the output first and return it
-  (`Vector3.cross(out, a, b)`). A Carbon header that holds only free functions is a camelCase namespace
-  (`triMath.triClamp`). Overloads are split by a discriminator suffix (`translationMatrix__XYZ`); the bare name
-  routes by argument count.
+  (`Vector3.cross(out, a, b)`). A free function goes on the class it acts on (Carbon's `TriMatrixTranslate` is
+  `Matrix.translateAfter`); one with no single type is in a camelCase namespace (`scalar.clamp`). Each of Carbon's
+  overloads has its own name: the form taking the class shape is unsuffixed, and each other form says what it takes,
+  `Values` for loose scalars (`Matrix.fromScaling(out, scaling)`, `Matrix.fromScalingValues(out, x, y, z)`).
+  `exactEquals` compares exactly; `equals` takes a tolerance, Carbon's 1e-5 by default.
 - **Row vectors.** Carbon is row-vector: `v' = v * M`, and compositions read left to right in application order.
-  `Matrix.multiply(out, a, b)` is Carbon's `a * b`. `Matrix.transform` is `p * m`;
+  `Matrix.multiply(out, a, b)` is Carbon's `a * b`. `Matrix.transformVector4` (and its Vector3 and Vector2 forms) is `p * m`;
   `Matrix.transformByTranspose` is Carbon's `m * p`, which dots the matrix rows.
 - **Storage.** Values are plain `Float32Array`s (`Uint16Array` for half vectors) in Carbon's row-major order. That is
   byte-identical to a column-major matrix of the same transform: element `_rc` sits at `[(r - 1) * 4 + (c - 1)]`,

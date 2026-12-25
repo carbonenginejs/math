@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Vector2 } from "../src/vector2.js";
+import { Vector2 } from "../src/Vector2.js";
 
 const f32 = Math.fround;
 

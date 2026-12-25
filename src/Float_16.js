@@ -1,3 +1,5 @@
+// Float_16: Carbon's half-precision float (math/include/Float16.h, Float16_inline.h).
+
 // Carbon Float_16 and packed half vectors, ported literally from math
 // (Float16.h / Float16_inline.h / src\Float16.cpp). Carbon's conversion is a branch
 // conversion (no bit tables). Carbon quirks preserved deliberately:
@@ -154,121 +156,12 @@ export class Float_16
 }
 
 /**
- * Carbon Vector2_16, two packed halves
- * @typedef {Uint16Array} vector2_16
- */
-export class Vector2_16
-{
-    /** Creates a zeroed vector2_16 */
-    static create()
-    {
-        return new Uint16Array(2);
-    } // Float16_inline.h:50
-
-    /** Sets a vector2_16 from float values */
-    static set(out, x, y)
-    {
-        out[0] = Float_16.float32To16(x);
-        out[1] = Float_16.float32To16(y);
-        return out;
-    } // Float16_inline.h:55
-
-    /** Sets a vector2_16 from a vector2 */
-    static fromVector2(out, v)
-    {
-        return Vector2_16.set(out, v[0], v[1]);
-    } // Float16_inline.h:69
-
-    /** Decodes a vector2_16 into a vector2 (Float32Array(2)) */
-    static toVector2(out, a)
-    {
-        out[0] = Float_16.float16To32(a[0]);
-        out[1] = Float_16.float16To32(a[1]);
-        return out;
-    } // Float16_inline.h:76
-}
-
-/**
- * Carbon Vector3_16, three packed halves
- * @typedef {Uint16Array} vector3_16
- */
-export class Vector3_16
-{
-    /** Creates a zeroed vector3_16 */
-    static create()
-    {
-        return new Uint16Array(3);
-    } // Float16_inline.h:82
-
-    /** Sets a vector3_16 from float values */
-    static set(out, x, y, z)
-    {
-        out[0] = Float_16.float32To16(x);
-        out[1] = Float_16.float32To16(y);
-        out[2] = Float_16.float32To16(z);
-        return out;
-    } // Float16_inline.h:95
-
-    /** Sets a vector3_16 from a vector3 */
-    static fromVector3(out, v)
-    {
-        return Vector3_16.set(out, v[0], v[1], v[2]);
-    } // Float16_inline.h:103
-
-    /** Decodes a vector3_16 into a vector3 (Float32Array(3)) */
-    static toVector3(out, a)
-    {
-        out[0] = Float_16.float16To32(a[0]);
-        out[1] = Float_16.float16To32(a[1]);
-        out[2] = Float_16.float16To32(a[2]);
-        return out;
-    } // Float16_inline.h:111
-}
-
-/**
- * Carbon Vector4_16, four packed halves
- * @typedef {Uint16Array} vector4_16
- */
-export class Vector4_16
-{
-    /** Creates a zeroed vector4_16 */
-    static create()
-    {
-        return new Uint16Array(4);
-    } // Float16_inline.h:117
-
-    /** Sets a vector4_16 from float values */
-    static set(out, x, y, z, w)
-    {
-        out[0] = Float_16.float32To16(x);
-        out[1] = Float_16.float32To16(y);
-        out[2] = Float_16.float32To16(z);
-        out[3] = Float_16.float32To16(w);
-        return out;
-    } // Float16_inline.h:131
-
-    /** Sets a vector4_16 from a vector4 */
-    static fromVector4(out, v)
-    {
-        return Vector4_16.set(out, v[0], v[1], v[2], v[3]);
-    } // Float16_inline.h:140
-
-    /** Decodes a vector4_16 into a vector4 (Float32Array(4)) */
-    static toVector4(out, a)
-    {
-        out[0] = Float_16.float16To32(a[0]);
-        out[1] = Float_16.float16To32(a[1]);
-        out[2] = Float_16.float16To32(a[2]);
-        out[3] = Float_16.float16To32(a[3]);
-        return out;
-    } // Float16_inline.h:149
-}
-
-/**
  * Private overlapping bit views; four bytes of payload, allocated once.
  * Dirty on entry: each codec writes before reading and caches values before reuse.
  * Never returned or retained by callers; no callbacks or nested scratch users.
  */
 const scratch = {};
+
 scratch.float32_0 = new Float32Array(1);
+
 scratch.uint32_0 = new Uint32Array(scratch.float32_0.buffer);
