@@ -26,6 +26,7 @@ const TWIST_OFFSET = 397;
  *
  * @param {number} seed Unsigned 32-bit seed.
  * @returns {() => number} Returns the next 32-bit unsigned value on each call.
+ * @see Matsumoto and Nishimura 1998, Mersenne Twister: A 623-Dimensionally Equidistributed Uniform Pseudo-Random Number Generator (REFERENCES.md)
  */
 random.mt19937 = function(seed)
 {

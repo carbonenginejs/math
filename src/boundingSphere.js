@@ -388,6 +388,7 @@ export function fromPoints(sphere, points, pointsCount)
  * @param {Float64Array} sphere - receives the sphere
  * @param {Array<Float32Array>} points
  * @param {number} pointsCount
+ * @see Welzl 1991, Smallest enclosing disks (balls and ellipsoids) (REFERENCES.md)
  */
 export function fromPointsVector4d(sphere, points, pointsCount)
 {

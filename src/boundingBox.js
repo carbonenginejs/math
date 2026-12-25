@@ -318,6 +318,7 @@ export function intersectOrientedBoxAxisAlignedBox(centerA, extentsA, orientatio
  * @param {Float32Array} extentsB
  * @param {Float32Array} orientationB - unit quaternion
  * @returns {boolean} true unless a separating axis exists
+ * @see Gottschalk et al. 1996, OBBTree: A Hierarchical Structure for Rapid Interference Detection (REFERENCES.md)
  */
 export function intersectOrientedBoxOrientedBox(centerA, extentsA, orientationA, centerB, extentsB, orientationB)
 {
@@ -512,6 +513,7 @@ function axisTest(a, b, fa, fb, v, i0, i1, axis0, axis1)
  * @param {Float32Array} v2
  * @param {Float32Array} invOrientedBox - inverse transform of the box (-1, -1, -1) - (1, 1, 1)
  * @returns {boolean}
+ * @see Akenine-Möller 2001, Fast 3D Triangle-Box Overlap Testing (REFERENCES.md)
  */
 export function intersectTriangleOrientedBoxVertices(v0, v1, v2, invOrientedBox)
 {

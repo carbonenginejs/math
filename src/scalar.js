@@ -80,6 +80,7 @@ export function sign(f)
  * @param {number} mu
  * @param {number} deviation
  * @returns {number}
+ * @see Box and Muller 1958, A Note on the Generation of Random Normal Deviates (REFERENCES.md)
  */
 export function crtRandomGauss(mu, deviation)
 {
@@ -217,6 +218,7 @@ export function sinSmooth(f)
  * @param {number} p2
  * @param {number} s
  * @returns {number}
+ * @see Catmull and Rom 1974, A Class of Local Interpolating Splines (REFERENCES.md)
  */
 export function cubicInterpolate(pm1, p0, p1, p2, s)
 {
@@ -249,7 +251,11 @@ export function lcgSeed(seed)
     jran = (seed >>> 0) % 714025;
 } // TriMath.cpp:977
 
-/** Advances jran: jran = (jran << 12 + 150889) % 714025; jran < 2^20, so no 32-bit wrap */
+/**
+ * Advances jran: jran = (jran << 12 + 150889) % 714025; jran < 2^20, so no 32-bit wrap
+ *
+ * @see Press et al. 1992, Numerical Recipes in C, §7.1 (REFERENCES.md)
+ */
 function advanceJran()
 {
     jran = (jran * 4096 + 150889) % 714025;

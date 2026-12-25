@@ -10,6 +10,8 @@
  * A Carbon class, so a class here: the constructor is Carbon's no-argument constructor
  * (seeded from std::random_device, represented by host entropy) and
  * TriPerlinNoise.fromSeed is the seeded one.
+ *
+ * @see Perlin 1985, An Image Synthesizer (REFERENCES.md)
  */
 export class TriPerlinNoise
 {

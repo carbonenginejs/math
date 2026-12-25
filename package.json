@@ -12,7 +12,8 @@
     "docs",
     "README.md",
     "LICENSE",
-    "THIRD-PARTY-NOTICES.md"
+    "THIRD-PARTY-NOTICES.md",
+    "REFERENCES.md"
   ],
   "exports": {
     ".": "./src/index.js",
