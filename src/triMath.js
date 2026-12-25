@@ -1435,7 +1435,7 @@ export function triRandGetSeed()
 // ------------------------------------------------------------------------------------
 
 /**
- * Carbon: TriPerlinNoise (Include/TriMath.h:259-295, TriMath.cpp:1012-1061)
+ * Carbon: TriPerlinNoise (Include/TriMath.h:256-294, TriMath.cpp:1012-1061)
  * One-dimensional Perlin noise over a 256-entry gradient table filled from std::mt19937.
  * A Carbon class, so a class here: the constructor is Carbon's no-argument constructor
  * (seeded from std::random_device, represented by host entropy) and

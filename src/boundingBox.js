@@ -706,7 +706,7 @@ export function closestPointToBoundingBox(out, min, max, point)
 } // BoundingBox.cpp:748
 
 /**
- * Carbon: CreateItemSetBoundingBoxes (BoundingBox.h:53-84)
+ * Carbon: CreateItemSetBoundingBoxes (BoundingBox.h:56-87)
  * Groups item bounds by bone: skinned items with a bone index go to that bone's box,
  * everything else to staticBounds. boneBounds receives [boneIndex, box] pairs in
  * ascending bone order, as Carbon's std::map yields them.

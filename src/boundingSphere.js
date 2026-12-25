@@ -26,7 +26,7 @@ export function boundingSphereGetCenter(sphere)
 } // BoundingSphere.h:8
 
 /**
- * Carbon: BoundingSphereInitialize (BoundingSphere.cpp:8-11)
+ * Carbon: BoundingSphereInitialize (BoundingSphere.cpp:9-12)
  * @param {Float32Array} sphere - receives (0, 0, 0, 0)
  */
 export function boundingSphereInitialize(sphere)
@@ -38,7 +38,7 @@ export function boundingSphereInitialize(sphere)
 } // BoundingSphere.cpp:8
 
 /**
- * Carbon: BoundingSphereIsInside (BoundingSphere.cpp:13-19)
+ * Carbon: BoundingSphereIsInside (BoundingSphere.cpp:14-20)
  * @param {Float32Array} sphere
  * @param {Float32Array} pos
  * @returns {boolean} |pos - center|^2 <= r^2 + 1e-4
@@ -51,7 +51,7 @@ export function boundingSphereIsInside(sphere, pos)
 } // BoundingSphere.cpp:13
 
 /**
- * Carbon: BoundingSphereIsSphereInside (BoundingSphere.cpp:21-30)
+ * Carbon: BoundingSphereIsSphereInside (BoundingSphere.cpp:22-31)
  * @param {Float32Array} parentSphere
  * @param {Float32Array} testSphere
  * @returns {boolean}
@@ -85,7 +85,7 @@ export function boundingSphereUpdate(a, sphere)
 }
 
 /**
- * Carbon: BoundingSphereUpdate( const Vector3& pos, Vector4& sphere ) (BoundingSphere.cpp:32-45)
+ * Carbon: BoundingSphereUpdate( const Vector3& pos, Vector4& sphere ) (BoundingSphere.cpp:33-47)
  * Grows the sphere just enough to include pos.
  * @param {Float32Array} pos
  * @param {Float32Array} sphere - updated in place
@@ -107,7 +107,7 @@ export function boundingSphereUpdate__Pos(pos, sphere)
 } // BoundingSphere.cpp:32
 
 /**
- * Carbon: BoundingSphereUpdate( const Vector4& addSphere, Vector4& resultSphere ) (BoundingSphere.cpp:47-66)
+ * Carbon: BoundingSphereUpdate( const Vector4& addSphere, Vector4& resultSphere ) (BoundingSphere.cpp:49-68)
  * @param {Float32Array} addSphere
  * @param {Float32Array} resultSphere - updated in place
  */
@@ -133,7 +133,7 @@ export function boundingSphereUpdate__AddSphere(addSphere, resultSphere)
 } // BoundingSphere.cpp:47
 
 /**
- * Carbon: BoundingSphereSetOrUpdate (BoundingSphere.h:29-39)
+ * Carbon: BoundingSphereSetOrUpdate (BoundingSphere.h:30-40)
  * @param {Float32Array} addSphere
  * @param {Float32Array} resultSphere
  * @param {boolean} update
@@ -151,7 +151,7 @@ export function boundingSphereSetOrUpdate(addSphere, resultSphere, update)
 } // BoundingSphere.h:29
 
 /**
- * Carbon: BoundingSphereTransform (BoundingSphere.cpp:68-79)
+ * Carbon: BoundingSphereTransform (BoundingSphere.cpp:70-81)
  * Transforms the center and scales the radius by the largest basis-row length.
  * @param {Float32Array} tf
  * @param {Float32Array} sphere - updated in place
@@ -176,7 +176,7 @@ export function boundingSphereTransform(tf, sphere)
 } // BoundingSphere.cpp:68
 
 /**
- * Carbon: BoundingSphereTranslate (BoundingSphere.cpp:81-85)
+ * Carbon: BoundingSphereTranslate (BoundingSphere.cpp:83-87)
  * @param {Float32Array} offset
  * @param {Float32Array} sphere - updated in place
  */
@@ -188,7 +188,7 @@ export function boundingSphereTranslate(offset, sphere)
 } // BoundingSphere.cpp:81
 
 /**
- * Carbon: IntersectSphereAxisAlignedBox (BoundingSphere.cpp:87-115)
+ * Carbon: IntersectSphereAxisAlignedBox (BoundingSphere.cpp:89-119)
  * @param {Float32Array} sphere
  * @param {Float32Array} minBounds
  * @param {Float32Array} maxBounds
@@ -215,7 +215,7 @@ export function intersectSphereAxisAlignedBox(sphere, minBounds, maxBounds)
 } // BoundingSphere.cpp:87
 
 /**
- * Carbon: IntersectEllipsoidRay (BoundingSphere.h:23-24)
+ * Carbon: IntersectEllipsoidRay (BoundingSphere.h:26-27)
  * Routes Carbon's two overloads by argument count: 5 to intersectEllipsoidRay__Out,
  * 6 to intersectEllipsoidRay__T.
  * @returns {boolean}
@@ -231,7 +231,7 @@ export function intersectEllipsoidRay(out, a, b, c, d, e)
 }
 
 /**
- * Carbon: IntersectEllipsoidRay( Vector3& out, center, radii, rayOrigin, rayDir ) (BoundingSphere.cpp:117-121)
+ * Carbon: IntersectEllipsoidRay( Vector3& out, center, radii, rayOrigin, rayDir ) (BoundingSphere.cpp:121-125)
  * Forwards to intersectEllipsoidRay__T with a discarded t, as Carbon does.
  * @param {Float32Array} out - receives the hit point
  * @param {Float32Array} ellipsoidCenter
@@ -246,7 +246,7 @@ export function intersectEllipsoidRay__Out(out, ellipsoidCenter, ellipsoidRadii,
 } // BoundingSphere.cpp:117
 
 /**
- * Carbon: IntersectEllipsoidRay( Vector3& out, float& t, center, radii, rayOrigin, rayDir ) (BoundingSphere.cpp:123-145)
+ * Carbon: IntersectEllipsoidRay( Vector3& out, float& t, center, radii, rayOrigin, rayDir ) (BoundingSphere.cpp:127-148)
  * The nearer non-negative ray parameter, else the farther one.
  * Adapted: Carbon's `float& t` output is a caller-owned one-float array, since JS has no
  * float references and the return value is already the hit flag.
@@ -277,7 +277,7 @@ export function intersectEllipsoidRay__T(out, t, ellipsoidCenter, ellipsoidRadii
 } // BoundingSphere.cpp:123
 
 /**
- * Carbon: IntersectEllipsoidRayClosest (BoundingSphere.cpp:147-170)
+ * Carbon: IntersectEllipsoidRayClosest (BoundingSphere.cpp:150-170)
  * The ray parameter of smaller magnitude, which may be behind the origin.
  * @param {Float32Array} out - receives the hit point
  * @param {Float32Array} ellipsoidCenter
@@ -397,7 +397,7 @@ export function boundingSphereFromPoints(sphere, a, b)
 }
 
 /**
- * Carbon: BoundingSphereFromPoints( Vector4& sphere, point1, point2 ) (BoundingSphere.cpp:254-260)
+ * Carbon: BoundingSphereFromPoints( Vector4& sphere, point1, point2 ) (BoundingSphere.cpp:264-270)
  * @param {Float32Array} sphere - receives the sphere
  * @param {Float32Array} point1
  * @param {Float32Array} point2
@@ -416,7 +416,7 @@ export function boundingSphereFromPoints__Point1Point2(sphere, point1, point2)
 } // BoundingSphere.cpp:254
 
 /**
- * Carbon: BoundingSphereFromPoints( Vector4& sphere, Vector3 const** points, pointsCount ) (BoundingSphere.cpp:266-271)
+ * Carbon: BoundingSphereFromPoints( Vector4& sphere, Vector3 const** points, pointsCount ) (BoundingSphere.cpp:277-282)
  * The double-precision overload, stored back as floats.
  * @param {Float32Array} sphere - receives the sphere
  * @param {Array<Float32Array>} points - reordered in place for more than four points, as Carbon's
@@ -529,7 +529,7 @@ function fromPointsAt(sphere, points, base, pointsCount)
 }
 
 /**
- * Carbon: recurBoundingSphereCreate (BoundingSphere.cpp:202-249)
+ * Carbon: recurBoundingSphereCreate (BoundingSphere.cpp:203-258)
  * Carbon passes `p`, a pointer into the point array, and reads the b support points
  * before it as p[-1] .. p[-b]; here p is points[base], and p[-k] is points[base - k].
  * Adapted: the returned Vector4d is written to mb instead, as everywhere in this library.

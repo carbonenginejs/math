@@ -144,7 +144,7 @@ export function triMatrixCopyFrom3x4(out, input)
 }
 
 /**
- * Carbon: TriMatrixCopyFrom3x4( Matrix* out, const Float4x3* in ) (MatrixUtils.cpp:98-115)
+ * Carbon: TriMatrixCopyFrom3x4( Matrix* out, const Float4x3* in ) (MatrixUtils.cpp:101-116)
  * Copies the 3x4 into the first three columns; the fourth column of out is unchanged.
  * @param {Float32Array} out
  * @param {Float32Array} input - Float4x3, Carbon's `in`
@@ -168,7 +168,7 @@ export function triMatrixCopyFrom3x4__Float4x3(out, input)
 } // MatrixUtils.cpp:98
 
 /**
- * Carbon: TriMatrixCopyFrom3x4( Matrix* out, const granny_matrix_3x4* in ) (MatrixUtils.cpp:66-95, WITH_GRANNY)
+ * Carbon: TriMatrixCopyFrom3x4( Matrix* out, const granny_matrix_3x4* in ) (MatrixUtils.cpp:74-89, WITH_GRANNY)
  * Indexes (*in)[r][c] exactly as the Float4x3 overload indexes elements[r * 4 + c], so
  * this returns triMatrixCopyFrom3x4__Float4x3's call.
  * @param {Float32Array} out
