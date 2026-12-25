@@ -1363,6 +1363,129 @@ export class Matrix
     } // Matrix.cpp:225
 
     /**
+     * Ours: decomposes a matrix that may mirror into scaling, rotation and translation, in `decompose`'s argument
+     * order, keeping the mirror as a negative X scale so the parts recompose the matrix. Carbon's Decompose keeps
+     * every scale positive and reads the rotation from the improper basis; glTF node matrices and SKINR placements must
+     * recompose exactly, so a reflected basis negates X here, and a zero-length axis is rebuilt from the others. The
+     * rotation is read with `Quaternion.fromMatrix` from the scale-normalized basis.
+     * @param {Float32Array} scaling - receiving vec3
+     * @param {Float32Array} rotation - receiving quaternion
+     * @param {Float32Array} translation - receiving vec3
+     * @param {matrix} m
+     * @returns {matrix} m
+     */
+    static decomposeSigned(scaling, rotation, translation, m)
+    {
+        let
+            scaleX = Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]),
+            scaleY = Math.sqrt(m[4] * m[4] + m[5] * m[5] + m[6] * m[6]),
+            scaleZ = Math.sqrt(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
+
+        if (Matrix.determinant(m) < 0) scaleX = -scaleX;
+
+        translation[0] = m[12];
+        translation[1] = m[13];
+        translation[2] = m[14];
+        scaling[0] = scaleX;
+        scaling[1] = scaleY;
+        scaling[2] = scaleZ;
+
+        const nonZeroScaleCount = Number(scaleX !== 0) + Number(scaleY !== 0) + Number(scaleZ !== 0);
+        if (nonZeroScaleCount === 0)
+        {
+            rotation[0] = 0;
+            rotation[1] = 0;
+            rotation[2] = 0;
+            rotation[3] = 1;
+            return m;
+        }
+
+        const normalized = Matrix.alloc();
+        Matrix.copy(normalized, m);
+        if (scaleX !== 0)
+        {
+            normalized[0] /= scaleX;
+            normalized[1] /= scaleX;
+            normalized[2] /= scaleX;
+        }
+        if (scaleY !== 0)
+        {
+            normalized[4] /= scaleY;
+            normalized[5] /= scaleY;
+            normalized[6] /= scaleY;
+        }
+        if (scaleZ !== 0)
+        {
+            normalized[8] /= scaleZ;
+            normalized[9] /= scaleZ;
+            normalized[10] /= scaleZ;
+        }
+
+        if (nonZeroScaleCount >= 2 && scaleX === 0)
+        {
+            normalized[0] = normalized[5] * normalized[10] - normalized[6] * normalized[9];
+            normalized[1] = normalized[6] * normalized[8] - normalized[4] * normalized[10];
+            normalized[2] = normalized[4] * normalized[9] - normalized[5] * normalized[8];
+        }
+        else if (nonZeroScaleCount >= 2 && scaleY === 0)
+        {
+            normalized[4] = normalized[9] * normalized[2] - normalized[10] * normalized[1];
+            normalized[5] = normalized[10] * normalized[0] - normalized[8] * normalized[2];
+            normalized[6] = normalized[8] * normalized[1] - normalized[9] * normalized[0];
+        }
+        else if (nonZeroScaleCount >= 2 && scaleZ === 0)
+        {
+            normalized[8] = normalized[1] * normalized[6] - normalized[2] * normalized[5];
+            normalized[9] = normalized[2] * normalized[4] - normalized[0] * normalized[6];
+            normalized[10] = normalized[0] * normalized[5] - normalized[1] * normalized[4];
+        }
+        else if (nonZeroScaleCount === 1)
+        {
+            // One axis left: the other two are made perpendicular to it from a helper axis, as gl-matrix normalizes.
+            const
+                x = normalized.subarray(0, 3),
+                y = normalized.subarray(4, 7),
+                z = normalized.subarray(8, 11);
+
+            if (scaleX !== 0)
+            {
+                Matrix._normalizeAxis(Vector3.cross(z, x, Math.abs(x[1]) < 0.9 ? Matrix._axisY : Matrix._axisZ));
+                Vector3.cross(y, z, x);
+            }
+            else if (scaleY !== 0)
+            {
+                Matrix._normalizeAxis(Vector3.cross(x, y, Math.abs(y[2]) < 0.9 ? Matrix._axisZ : Matrix._axisX));
+                Vector3.cross(z, x, y);
+            }
+            else
+            {
+                Matrix._normalizeAxis(Vector3.cross(x, Math.abs(z[1]) < 0.9 ? Matrix._axisY : Matrix._axisX, z));
+                Vector3.cross(y, z, x);
+            }
+        }
+
+        Quaternion.fromMatrix(rotation, normalized);
+        Matrix.unalloc(normalized);
+        return m;
+    }
+
+    /** `decomposeSigned`'s helper axes. */
+    static _axisX = Float32Array.of(1, 0, 0);
+    static _axisY = Float32Array.of(0, 1, 0);
+    static _axisZ = Float32Array.of(0, 0, 1);
+
+    /** Normalizes an axis in place as gl-matrix does: by the reciprocal square root, a zero axis staying zero. */
+    static _normalizeAxis(a)
+    {
+        let inverse = a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
+        if (inverse > 0) inverse = 1 / Math.sqrt(inverse);
+        a[0] *= inverse;
+        a[1] *= inverse;
+        a[2] *= inverse;
+        return a;
+    }
+
+    /**
      * Carbon: IsMirrored (MatrixUtils.cpp:28-31)
      * @param {Float32Array} m
      * @returns {boolean} true for a negative determinant

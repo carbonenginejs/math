@@ -73,6 +73,31 @@ export class Vector3
         out[2] = a[2];
         return out;
     } // Vector3_inline.h:91
+    /**
+     * Clones a vector3: a new one holding its values, as Carbon copies the value type.
+     * @param {vector3} a
+     * @returns {vector3}
+     */
+    static clone(a)
+    {
+        return new Float32Array(a);
+    } // Vector3.h:9 (implicit copy)
+
+    /**
+     * Ours: gl-matrix's `vec3.set`, for consumers: sets a vector3 from values.
+     * @param {vector3} out
+     * @param {number} x
+     * @param {number} y
+     * @param {number} z
+     * @returns {vector3} out
+     */
+    static set(out, x, y, z)
+    {
+        out[0] = x;
+        out[1] = y;
+        out[2] = z;
+        return out;
+    }
 
     /** Adds two vector3s component-wise */
     static add(out, a, b)

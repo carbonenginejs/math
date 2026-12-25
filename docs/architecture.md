@@ -19,10 +19,12 @@ that needs it. It imports nothing but its own modules.
 | `Color`, `Float_16`, `Vector2_16`, `Vector3_16`, `Vector4_16` | `math` | `Color`; the half-precision float and vectors |
 | `Matrix4d`, `TriPerlinNoise` | `trinity/include/TriMath.h` | the double-precision matrix functions; one-dimensional Perlin noise |
 | `Float4x3` | `trinity/Utilities/MatrixUtils.h` | the 3x4 bone matrix |
-| `scalar` | `trinity/include/TriMath.h`, `trinity/TriUtil.h` | maths on plain numbers: TriMath's typeless functions and constants, and the gamma conversions |
+| `scalar` | `trinity/include/TriMath.h`, `trinity/TriUtil.h` | maths on plain numbers: TriMath's typeless functions and constants, the gamma conversions, and ours: the degree conversions and `dwordToFloat` |
 | `boundingBox`, `boundingSphere` | `trinity/Utilities` | the bounding helpers |
-| `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`) |
-| `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `xmVector3Rotate` |
+| `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`), and ours: the format readers' four-angle frame helpers (`packFrames`, `decodeFrame`, `unpackMesh`) |
+| `geometry` | ours | the format readers' mesh helpers: face normals, generated normals, tangents and binormals, bounds |
+| `Matrix3` | ours | a 3x3 matrix, which Carbon's maths has none of: `create`, `copy`, `clone` |
+| `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `vector3Rotate` |
 | `initialize` | ours | `initializeMath`, which selects the precision once |
 | `random` | the C++ standard library | `random.mt19937( seed )`, a callable `std::mt19937`, and `random.randomDevice()` |
 

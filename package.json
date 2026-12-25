@@ -23,6 +23,7 @@
     "./Float4x3": "./src/Float4x3.js",
     "./Float_16": "./src/Float_16.js",
     "./Matrix": "./src/Matrix.js",
+    "./Matrix3": "./src/Matrix3.js",
     "./Matrix4d": "./src/Matrix4d.js",
     "./Plane": "./src/Plane.js",
     "./Quaternion": "./src/Quaternion.js",
@@ -39,6 +40,7 @@
     "./boundingBox": "./src/boundingBox.js",
     "./boundingSphere": "./src/boundingSphere.js",
     "./tangents": "./src/tangents.js",
+    "./geometry": "./src/geometry.js",
     "./directXMath": "./src/directXMath.js",
     "./random": "./src/random.js",
     "./initialize": "./src/initialize.js"

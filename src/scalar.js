@@ -330,6 +330,21 @@ export function gammaToLinear(value)
     return f32(Math.pow(f32(value), GAMMA_DECODE));
 } // TriUtil.h:136
 
+/** The view `dwordToFloat` reinterprets through: one uint32 and the float over the same bytes. */
+const DWORD_BITS = new Uint32Array(1), DWORD_FLOAT = new Float32Array(DWORD_BITS.buffer);
+
+/**
+ * Ours: the float whose bits an unsigned 32-bit integer holds, as Carbon keeps float render states and annotation
+ * payloads in DWORDs and reads them back by reinterpreting the bits, not converting the value.
+ * @param {number} value Unsigned 32-bit integer holding float bits.
+ * @returns {number} The float.
+ */
+export function dwordToFloat(value)
+{
+    DWORD_BITS[0] = value >>> 0;
+    return DWORD_FLOAT[0];
+}
+
 /**
  * Ours: degrees to radians, for the Degrees forms beside Carbon's radian functions. Carbon takes radians only.
  * @param {number} degrees

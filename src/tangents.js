@@ -11,6 +11,7 @@
 import { Quaternion } from "./Quaternion.js";
 import { Vector3 } from "./Vector3.js";
 import { XM_2PI, XM_PI } from "./directXMath.js";
+import { clamp } from "./scalar.js";
 
 const f32 = Math.fround;
 
@@ -200,3 +201,282 @@ const scratch = {
     quat_0: new Float32Array(4),
     angles: new Float32Array(4)
 };
+
+// Ours, below the port: the format readers' packed-frame helpers (the runtime's former tangent helpers). Their
+// four-angle encoding is the one EVE's granny files carry; they keep their arithmetic exactly, the vector operations
+// they had from gl-matrix written out.
+
+/** The full and half turns the packed angles are scaled by: the tangent-frame shader's float32 constants, this file's XM_2PI and XM_PI. */
+const FRAME_TAU = XM_2PI, FRAME_PI = XM_PI;
+
+/** The polar angle encodeFrame puts in place of zero, so its handedness survives. */
+const POLAR_EPSILON = 1e-6;
+
+/** The shortest axis, or frame normal, packFrames packs; anything shorter is the null frame. */
+const PACK_EPSILON = 1e-6;
+
+/**
+ * Ours: the packed UNorm sentinel for a vertex with no authored tangent frame.
+ *
+ * @type {number[]}
+ */
+export const NULL_TANGENT_UNORM = [ 0, 1, 0, 1 ];
+
+/**
+ * Ours: whether a packed tangent payload is the null-frame sentinel.
+ *
+ * @param {ArrayLike<number>} u Four UNorm values.
+ * @returns {boolean} Whether the payload marks a missing authored frame.
+ */
+export function isNull(u)
+{
+    const
+        e1 = u[1],
+        e3 = u[3];
+
+    return (e1 <= 1e-3 || e1 >= 1 - 1e-3) && (e3 <= 1e-3 || e3 >= 1 - 1e-3);
+}
+
+const
+    frameT = new Float64Array(3),
+    frameB = new Float64Array(3),
+    frameN = new Float64Array(3);
+
+function decodeFrameInto(u0, u1, u2, u3, outT, outB, outN)
+{
+    const
+        a0 = u0 * FRAME_TAU - FRAME_PI,
+        a1 = u1 * FRAME_TAU - FRAME_PI,
+        a2 = u2 * FRAME_TAU - FRAME_PI,
+        a3 = u3 * FRAME_TAU - FRAME_PI,
+        s1 = Math.abs(Math.sin(a1)),
+        s3 = Math.abs(Math.sin(a3));
+
+    outT[0] = s1 * Math.cos(a0);
+    outT[1] = s1 * Math.sin(a0);
+    outT[2] = Math.cos(a1);
+
+    outB[0] = s3 * Math.cos(a2);
+    outB[1] = s3 * Math.sin(a2);
+    outB[2] = Math.cos(a3);
+
+    const sign = (a1 > 0 && a3 > 0) ? 1 : -1;
+    outN[0] = (outT[1] * outB[2] - outT[2] * outB[1]) * sign;
+    outN[1] = (outT[2] * outB[0] - outT[0] * outB[2]) * sign;
+    outN[2] = (outT[0] * outB[1] - outT[1] * outB[0]) * sign;
+
+    return s1 < 1e-6 && s3 < 1e-6;
+}
+
+/**
+ * Ours: decodes a packed tangent frame.
+ *
+ * @param {ArrayLike<number>} u Four UNorm values in `[0, 1]`.
+ * @returns {{T: number[], B: number[], N: number[], null: boolean}} The basis, and whether it is the null frame.
+ */
+export function decodeFrame(u)
+{
+    const frameIsNull = decodeFrameInto(u[0], u[1], u[2], u[3], frameT, frameB, frameN);
+    return { T: Array.from(frameT), B: Array.from(frameB), N: Array.from(frameN), null: frameIsNull };
+}
+
+/**
+ * Ours: encodes a tangent frame as four UNorm angles. Not Carbon's encoder (`packTangents` with
+ * `PackedTangentLegacy` is): for a frame of negative handedness Carbon negates both polar angles and this only the
+ * tangent's, and this nudges a zero polar angle by 1e-6 so its handedness survives, which Carbon does not. Both decode
+ * to the same frame; the bytes differ.
+ *
+ * @param {ArrayLike<number>} T Unit tangent.
+ * @param {ArrayLike<number>} B Unit binormal.
+ * @param {ArrayLike<number>} [N] Unit normal; only its handedness is used.
+ * @returns {number[]} Four UNorm values in `[0, 1]`.
+ */
+export function encodeFrame(T, B, N)
+{
+    const a0 = Math.atan2(T[1], T[0]);
+    let a1 = Math.acos(clamp(T[2], -1, 1));
+
+    const a2 = Math.atan2(B[1], B[0]);
+    let a3 = Math.acos(clamp(B[2], -1, 1));
+
+    const negativeHandedness = N && (
+        N[0] * (T[1] * B[2] - T[2] * B[1]) +
+        N[1] * (T[2] * B[0] - T[0] * B[2]) +
+        N[2] * (T[0] * B[1] - T[1] * B[0])
+    ) < 0;
+    if (negativeHandedness)
+    {
+        a1 = a1 === 0 ? -POLAR_EPSILON : -a1;
+    }
+    else
+    {
+        if (a1 === 0) a1 = POLAR_EPSILON;
+        if (a3 === 0) a3 = POLAR_EPSILON;
+    }
+
+    return [ encodeAngle(a0), encodeAngle(a1), encodeAngle(a2), encodeAngle(a3) ];
+}
+
+function encodeAngle(angle)
+{
+    return clamp((angle + FRAME_PI) / FRAME_TAU, 0, 1);
+}
+
+function vertexCount(mesh, count)
+{
+    if (count !== undefined) return count;
+    const p = mesh.vertex && mesh.vertex.position;
+    return p ? (p.length / 3) | 0 : 0;
+}
+
+/**
+ * Ours: whether a shared mesh's tangent frames are packed: four components a vertex, with no normal or binormal.
+ *
+ * @param {object} mesh Shared mesh.
+ * @param {number} [count] Vertex count when the payload has no position channel.
+ * @returns {boolean} Whether the mesh has packed tangent frames.
+ */
+export function isPacked(mesh, count)
+{
+    const v = mesh.vertex;
+    if (!v || !v.tangent || !v.tangent.length) return false;
+
+    const n = vertexCount(mesh, count);
+    if (!n) return false;
+
+    const empty = value => !value || value.length === 0;
+
+    return v.tangent.length / n === 4 && empty(v.normal) && empty(v.binormal);
+}
+
+/**
+ * Ours: unpacks a shared mesh's packed tangent frames in place, into normal, tangent and binormal channels.
+ *
+ * @param {object} mesh Shared mesh to change.
+ * @param {number} [count] Vertex count when the payload has no position channel.
+ * @returns {boolean} Whether it was packed and is now unpacked.
+ */
+export function unpackMesh(mesh, count)
+{
+    if (!isPacked(mesh, count)) return false;
+
+    const
+        v = mesh.vertex,
+        n = vertexCount(mesh, count),
+        src = v.tangent,
+        normal = new Array(n * 3),
+        tangent = new Array(n * 3),
+        binormal = new Array(n * 3);
+
+    for (let i = 0; i < n; i++)
+    {
+        const
+            s = i * 4,
+            o = i * 3,
+            frameIsNull = decodeFrameInto(src[s], src[s + 1], src[s + 2], src[s + 3], frameT, frameB, frameN);
+
+        if (frameIsNull)
+        {
+            normal[o] = normal[o + 1] = normal[o + 2] = 0;
+            tangent[o] = tangent[o + 1] = tangent[o + 2] = 0;
+            binormal[o] = binormal[o + 1] = binormal[o + 2] = 0;
+        }
+        else
+        {
+            normal[o] = frameN[0];
+            normal[o + 1] = frameN[1];
+            normal[o + 2] = frameN[2];
+            tangent[o] = frameT[0];
+            tangent[o + 1] = frameT[1];
+            tangent[o + 2] = frameT[2];
+            binormal[o] = frameB[0];
+            binormal[o + 1] = frameB[1];
+            binormal[o + 2] = frameB[2];
+        }
+    }
+
+    v.normal = normal;
+    v.tangent = tangent;
+    v.binormal = binormal;
+    return true;
+}
+
+/** A plain-array vector a vertex's axis is normalized into: doubles, as the frame is worked in. */
+const packNormal = [ 0, 0, 0 ], packTangent = [ 0, 0, 0 ], packBinormal = [ 0, 0, 0 ];
+
+/** Normalizes the xyz at `offset` into `out`, a zero vector staying zero. */
+function normalizeAt(out, values, offset)
+{
+    const x = values[offset], y = values[offset + 1], z = values[offset + 2];
+    let inverse = x * x + y * y + z * z;
+    if (inverse > 0) inverse = 1 / Math.sqrt(inverse);
+    out[0] = x * inverse;
+    out[1] = y * inverse;
+    out[2] = z * inverse;
+    return out;
+}
+
+/** The length of a plain-array vector. */
+function lengthOf(v)
+{
+    return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
+
+/**
+ * Ours: packs explicit tangent frames into four-component tangent data, a frame too short to pack as the null frame.
+ *
+ * @param {ArrayLike<number>} normals Flat xyz normals.
+ * @param {ArrayLike<number>} tangents Flat xyz tangents.
+ * @param {ArrayLike<number>} binormals Flat xyz binormals.
+ * @returns {number[]} Flat xyzw packed tangent-frame values.
+ */
+export function packFrames(normals, tangents, binormals)
+{
+    if (normals.length !== tangents.length ||
+        normals.length !== binormals.length ||
+        normals.length % 3 !== 0)
+    {
+        throw new Error("packFrames requires matching complete xyz channels");
+    }
+
+    const packed = new Array((normals.length / 3) * 4);
+    for (let i = 0, o = 0; i < normals.length; i += 3, o += 4)
+    {
+        for (let c = 0; c < 3; c++)
+        {
+            if (!Number.isFinite(normals[i + c]) || !Number.isFinite(tangents[i + c]) || !Number.isFinite(binormals[i + c]))
+            {
+                throw new Error(`packFrames received non-finite data at vertex ${i / 3}`);
+            }
+        }
+
+        const
+            normal = normalizeAt(packNormal, normals, i),
+            tangent = normalizeAt(packTangent, tangents, i),
+            binormal = normalizeAt(packBinormal, binormals, i),
+            cx = tangent[1] * binormal[2] - tangent[2] * binormal[1],
+            cy = tangent[2] * binormal[0] - tangent[0] * binormal[2],
+            cz = tangent[0] * binormal[1] - tangent[1] * binormal[0],
+            frameNormalLength = Math.sqrt(cx * cx + cy * cy + cz * cz);
+
+        if (lengthOf(normal) <= PACK_EPSILON ||
+            lengthOf(tangent) <= PACK_EPSILON ||
+            lengthOf(binormal) <= PACK_EPSILON ||
+            frameNormalLength <= PACK_EPSILON)
+        {
+            packed[o] = NULL_TANGENT_UNORM[0];
+            packed[o + 1] = NULL_TANGENT_UNORM[1];
+            packed[o + 2] = NULL_TANGENT_UNORM[2];
+            packed[o + 3] = NULL_TANGENT_UNORM[3];
+            continue;
+        }
+
+        const encoded = encodeFrame(tangent, binormal, normal);
+        packed[o] = encoded[0];
+        packed[o + 1] = encoded[1];
+        packed[o + 2] = encoded[2];
+        packed[o + 3] = encoded[3];
+    }
+
+    return packed;
+}

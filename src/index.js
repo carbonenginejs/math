@@ -17,6 +17,7 @@ export * from "./Color.js";
 export * from "./Float4x3.js";
 export * from "./Float_16.js";
 export * from "./Matrix.js";
+export * from "./Matrix3.js";
 export * from "./Matrix4d.js";
 export * from "./Plane.js";
 export * from "./Quaternion.js";
@@ -33,6 +34,7 @@ export * as scalar from "./scalar.js";
 export * as boundingBox from "./boundingBox.js";
 export * as boundingSphere from "./boundingSphere.js";
 export * as tangents from "./tangents.js";
+export * as geometry from "./geometry.js";
 export * as directXMath from "./directXMath.js";
 
 export { initializeMath } from "./initialize.js";
