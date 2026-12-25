@@ -1,3 +1,5 @@
+import { Vector4 } from "./Vector4.js";
+
 // Carbon Color, ported literally from math (Color.h / Color_inline.h;
 // src\Color.cpp holds no definitions). Storage is a plain Float32Array [r, g, b, a].
 // The uint32 pack order is ARGB: (a << 24) | (r << 16) | (g << 8) | b.
@@ -166,4 +168,51 @@ export class Color
         out[3] = al + f32(f32(al - al) * t);
         return out;
     } // Color_inline.h:161
+
+    // ------------------------------------------------------------------------------------
+    // Color extensions
+    // ------------------------------------------------------------------------------------
+
+    /**
+     * Carbon: TriColorFromVector (TriMath.cpp:245-255)
+     * Maps a normalized direction to a colour: rgb = 0.5 * v + 0.5, a = height.
+     * @param {Float32Array} c - receives the colour
+     * @param {Float32Array} v
+     * @param {number} [height=0] Carbon's default argument (TriMath.h:118)
+     * @returns {Float32Array} c
+     */
+    static fromNormal(c, v, height = 0.0)
+    {
+        c[0] = 0.5 * v[0] + 0.5;
+        c[1] = 0.5 * v[1] + 0.5;
+        c[2] = 0.5 * v[2] + 0.5;
+        c[3] = height;
+        return c;
+    } // TriMath.cpp:245
+
+    /**
+     * Carbon: TriLinearToGamma( const Color& value ) (TriUtil.h:119-125)
+     * Converts r, g and b; alpha is copied unchanged. The same arithmetic as the Vector4
+     * overload, so this returns Vector4.linearToGamma's call.
+     * @param {Float32Array} out - may alias value
+     * @param {Float32Array} value - Color [r, g, b, a]
+     * @returns {Float32Array} out
+     */
+    static linearToGamma(out, value)
+    {
+        return Vector4.linearToGamma(out, value);
+    } // TriUtil.h:119
+
+    /**
+     * Carbon: TriGammaToLinear( const Color& value ) (TriUtil.h:196-201)
+     * Converts r, g and b; alpha is copied unchanged. The same arithmetic as the Vector4
+     * overload, so this returns Vector4.gammaToLinear's call.
+     * @param {Float32Array} out - may alias value
+     * @param {Float32Array} value - Color [r, g, b, a]
+     * @returns {Float32Array} out
+     */
+    static gammaToLinear(out, value)
+    {
+        return Vector4.gammaToLinear(out, value);
+    } // TriUtil.h:196
 }

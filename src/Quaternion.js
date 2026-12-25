@@ -1,4 +1,7 @@
+import { Vector3 } from "./Vector3.js";
+import { XM_PI } from "./directXMath.js";
 import { allocView, freeView } from "./pool.js";
+
 /**
  * Carbon Quaternion, ported literally from math
  * (Quaternion.h, Quaternion_inline.h, src\Quaternion.cpp).
@@ -206,7 +209,7 @@ export class Quaternion
      * @param {quaternion} out
      * @returns {quaternion} out
      */
-    static identityQuaternion(out)
+    static identity(out)
     {
         out[0] = 0;
         out[1] = 0;
@@ -220,7 +223,7 @@ export class Quaternion
      * @param {quaternion} q
      * @returns {number}
      */
-    static lengthSq(q)
+    static squaredLength(q)
     {
         return q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
     } // Quaternion_inline.h:165
@@ -232,7 +235,7 @@ export class Quaternion
      */
     static length(q)
     {
-        return Math.sqrt(Quaternion.lengthSq(q));
+        return Math.sqrt(Quaternion.squaredLength(q));
     } // Quaternion_inline.h:171
 
     /**
@@ -260,10 +263,10 @@ export class Quaternion
      * @param {quaternion} q
      * @returns {quaternion} out
      */
-    static inverse(out, q)
+    static invert(out, q)
     {
         const x = q[0], y = q[1], z = q[2], w = q[3];
-        const l = 1.0 / Quaternion.lengthSq(q);
+        const l = 1.0 / Quaternion.squaredLength(q);
         out[0] = -x * l;
         out[1] = -y * l;
         out[2] = -z * l;
@@ -330,8 +333,8 @@ export class Quaternion
      * Routes Carbon's three overloads by arity, which JS sees exactly: (out, m) from a
      * Matrix [Quaternion.cpp:7], (out, axis, angle) [Quaternion_inline.h:232] and
      * (out, yaw, pitch, roll) [Quaternion.cpp:60]. Engine code calls
-     * rotationQuaternion__Matrix, rotationQuaternion__AxisAngle or
-     * rotationQuaternion__YawPitchRoll.
+     * fromMatrix, setAxisAngle or
+     * fromYawPitchRoll.
      * @param {quaternion} out
      * @param {Float32Array|number} a Matrix, axis, or yaw
      * @param {number} [b] Angle, or pitch
@@ -340,9 +343,9 @@ export class Quaternion
      */
     static rotationQuaternion(out, a, b, c)
     {
-        if (c !== undefined) return Quaternion.rotationQuaternion__YawPitchRoll(out, a, b, c);
-        if (b !== undefined) return Quaternion.rotationQuaternion__AxisAngle(out, a, b);
-        return Quaternion.rotationQuaternion__Matrix(out, a);
+        if (c !== undefined) return Quaternion.fromYawPitchRoll(out, a, b, c);
+        if (b !== undefined) return Quaternion.setAxisAngle(out, a, b);
+        return Quaternion.fromMatrix(out, a);
     }
 
     /**
@@ -351,7 +354,7 @@ export class Quaternion
      * @param {Float32Array} m - matrix (16 floats, Carbon m[r][c] at [r*4+c])
      * @returns {quaternion} out
      */
-    static rotationQuaternion__Matrix(out, m)
+    static fromMatrix(out, m)
     {
         let i, maxi;
         let maxdiag, S;
@@ -413,7 +416,7 @@ export class Quaternion
      * @param {number} roll
      * @returns {quaternion} out
      */
-    static rotationQuaternion__YawPitchRoll(out, yaw, pitch, roll)
+    static fromYawPitchRoll(out, yaw, pitch, roll)
     {
         const sinYaw = Math.sin(yaw / 2.0);
         const cosYaw = Math.cos(yaw / 2.0);
@@ -436,7 +439,7 @@ export class Quaternion
      * @param {number} angle
      * @returns {quaternion} out
      */
-    static rotationQuaternion__AxisAngle(out, axis, angle)
+    static setAxisAngle(out, axis, angle)
     {
         // Vector3 Normalize, ported from Vector3_inline.h:181 (overflow-guarded)
         const ax = axis[0], ay = axis[1], az = axis[2];
@@ -501,5 +504,290 @@ export class Quaternion
         outAxis[2] = q[2];
         return Math.acos(q[3]) * 2;
     } // Quaternion_inline.h:270
+
+    // ------------------------------------------------------------------------------------
+    // Quaternion extensions
+    // ------------------------------------------------------------------------------------
+
+    /**
+     * Carbon: TriQuaternionDirVector (TriMath.cpp:262-269)
+     * The pure unit quaternion along v's direction.
+     * @param {Float32Array} out
+     * @param {Float32Array} v
+     * @returns {Float32Array} out
+     */
+    static fromDirection(out, v)
+    {
+        const { vec3_0 } = scratch;
+        Vector3.normalize(vec3_0, v);
+        out[0] = vec3_0[0];
+        out[1] = vec3_0[1];
+        out[2] = vec3_0[2];
+        out[3] = 0.0;
+        return out;
+    } // TriMath.cpp:262
+
+    /**
+     * Carbon: TriQuaternionScale (TriMath.cpp:271-286)
+     * @param {Float32Array} out - may alias input
+     * @param {Float32Array} input - Carbon's `in`
+     * @param {number} length
+     * @returns {Float32Array} out
+     */
+    static scaleAngle(out, input, length)
+    {
+        if (f32(length) === 1.0)
+        {
+            return Quaternion.copy(out, input);
+        }
+        out[0] = input[0] * length;
+        out[1] = input[1] * length;
+        out[2] = input[2] * length;
+        out[3] = input[3] * length;
+        return out;
+    } // TriMath.cpp:271
+
+    /**
+     * Carbon: TriQuaternionSqrt (TriMath.cpp:288-326)
+     * Half the rotation of a unit quaternion about the same axis. Near a full turn
+     * (w + 0.99999 < 0) it returns the pure quaternion along the axis, or (1, 0, 0, 0)
+     * when the axis cannot be normalized.
+     * @param {Float32Array} out - may alias q1
+     * @param {Float32Array} q1
+     * @returns {Float32Array} out
+     */
+    static sqrt(out, q1)
+    {
+        Quaternion.copy(out, q1);
+        const magic2 = f32(out[3] + f32(0.99999));
+        if (0.0 > magic2)
+        {
+            const { vec3_0 } = scratch;
+            vec3_0[0] = out[0] * 1000000.0;
+            vec3_0[1] = out[1] * 1000000.0;
+            vec3_0[2] = out[2] * 1000000.0;
+            Vector3.normalize(vec3_0, vec3_0);
+            if (Vector3.squaredLength(vec3_0) < 0.5)
+            {
+                out[0] = 1.0;
+                out[1] = 0.0;
+                out[2] = 0.0;
+                out[3] = 0.0;
+            }
+            else
+            {
+                out[0] = vec3_0[0];
+                out[1] = vec3_0[1];
+                out[2] = vec3_0[2];
+                out[3] = 0.0;
+            }
+            return out;
+        }
+        out[3]++;
+        return Quaternion.normalize(out, out);
+    } // TriMath.cpp:288
+
+    /**
+     * Carbon: TriQuaternionRotationArc (TriMath.cpp:328-339)
+     * The rotation taking direction v1 to direction v2 about the origin.
+     * @param {Float32Array} out
+     * @param {Float32Array} v1
+     * @param {Float32Array} v2
+     * @returns {Float32Array} out
+     */
+    static rotationTo(out, v1, v2)
+    {
+        const { quat_0 } = scratch;
+        Quaternion.fromDirection(out, v1);
+        Quaternion.fromDirection(quat_0, v2);
+        Quaternion.conjugate(quat_0, quat_0);
+        Quaternion.multiply(out, out, quat_0);
+        return Quaternion.sqrt(out, out);
+    } // TriMath.cpp:328
+
+    /**
+     * Carbon: TriQuaternionArcFromForward (TriMath.cpp:341-356)
+     * @param {Float32Array} out
+     * @param {Float32Array} v
+     * @returns {Float32Array} out
+     */
+    static arcFromForward(out, v)
+    {
+        const { vec3_0 } = scratch;
+        Vector3.normalize(vec3_0, v);
+        if (vec3_0[2] < f32(0.99999))
+        {
+            vec3_0[2] = 1.0 - vec3_0[2];
+            vec3_0[2] = Math.sqrt(vec3_0[2]);
+            const div = f32(f32(0.707106781187) / vec3_0[2]);
+            out[0] = vec3_0[1] * div;
+            out[1] = -vec3_0[0] * div;
+            out[2] = 0.0;
+            out[3] = f32(0.707106781187) * vec3_0[2];
+            return out;
+        }
+        out[0] = 1.0;
+        out[1] = 0.0;
+        out[2] = 0.0;
+        out[3] = 0.0;
+        return out;
+    } // TriMath.cpp:341
+
+    /**
+     * Carbon: TriQuaternionToYawPitchRoll (TriMath.cpp:358-519)
+     * Yaw in [0, 2pi[, pitch in [-pi/2, pi/2], roll in [-pi, pi]; yaw then pitch then roll
+     * reproduces q.
+     * Adapted: Carbon writes three `float*` outputs; JS has no float references, so they
+     * land in one caller-owned array, out = [yaw, pitch, roll].
+     * @param {Float32Array} out - receives [yaw, pitch, roll]
+     * @param {Float32Array} q - a unit quaternion
+     * @returns {Float32Array} out
+     */
+    static toYawPitchRoll(out, q)
+    {
+        const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+        const invSqrtOf2 = f32(0.70710678118654752440084436210485);
+        // equivalent to q * (0,0,-1,0) * q^-1
+        let y = f32(2.0 * (qx * qw - qz * qy));
+        let temp = f32(1.0 - y * y);
+        if (temp < 0.0)
+        {
+            temp = 0.0;
+        }
+        const w = f32(Math.sqrt(temp));
+        const gamma = f32(invSqrtOf2 / f32(Math.sqrt(w + 1.0)));
+
+        if (Math.abs(y) < 1.0)
+        {
+            // in range
+        }
+        else if (y - 1.0 > 0.0)
+        {
+            y = 1.0;
+        }
+        else if (y + 1.0 < 0.0)
+        {
+            y = -1.0;
+        }
+        const phi = f32(Math.asin(y));
+        const pitchX = f32(y * gamma);
+        const pitchW = f32((w + 1.0) * gamma);
+
+        // y == +-1 makes the denominator below degenerate; Carbon takes a short cut
+        if (Math.abs(Math.abs(y) - 1.0) < f32(0.00001))
+        {
+            // combinedRoll = q * conjugate(qPitch), qPitch = (pitchX, 0, 0, pitchW)
+            const { quat_0, quat_1 } = scratch;
+            quat_1[0] = -pitchX;
+            quat_1[1] = 0.0;
+            quat_1[2] = 0.0;
+            quat_1[3] = pitchW;
+            Quaternion.multiply(quat_0, q, quat_1);
+            let combinedW = quat_0[3];
+            if (Math.abs(combinedW) < 1.0)
+            {
+                // in range
+            }
+            else if (combinedW - 1.0 > 0.0)
+            {
+                combinedW = 1.0;
+            }
+            else if (combinedW + 1.0 < 0.0)
+            {
+                combinedW = -1.0;
+            }
+            let psi = f32(2.0 * f32(Math.acos(combinedW)));
+            if (psi > XM_PI)
+            {
+                psi = f32(psi - XM_PI * 2.0);
+            }
+            if (quat_0[2] > 0.0)
+            {
+                psi = -psi;
+            }
+            out[0] = 0.0;
+            out[1] = phi;
+            out[2] = -psi;
+            return out;
+        }
+
+        const denominator = f32(1.0 / f32(pitchX * pitchX - pitchW * pitchW));
+        const yawRollX = f32((qw * pitchX - qx * pitchW) * denominator);
+        let yawRollY = f32(-(qz * pitchX + qy * pitchW) * denominator);
+        const yawRollZ = f32(-(qz * pitchW + qy * pitchX) * denominator);
+        let yawRollW = f32((qx * pitchX - qw * pitchW) * denominator);
+
+        // Carbon's divide-by-zero handler: a zero norm uses 0.0
+        const divByZero = f32(Math.sqrt(yawRollW * yawRollW + yawRollZ * yawRollZ));
+        const rollGamma = divByZero === 0.0 ? 0.0 : f32(1.0 / divByZero);
+        let rollConW = f32(yawRollW * rollGamma);
+
+        if (Math.abs(rollConW) < 1.0)
+        {
+            // in range
+        }
+        else if (rollConW - 1.0 > 0.0)
+        {
+            rollConW = 1.0;
+        }
+        else if (rollConW + 1.0 < 0.0)
+        {
+            rollConW = -1.0;
+        }
+        let psi = f32(2.0 * f32(Math.acos(rollConW)));
+        if (psi > XM_PI)
+        {
+            psi = f32(psi - XM_PI * 2.0);
+        }
+        if (yawRollZ < 0.0)
+        {
+            psi = -psi;
+        }
+
+        // yawRoll.y must be calculated before yawRoll.w, which reads the original w
+        yawRollY = f32((yawRollX * yawRollZ + yawRollY * yawRollW) * rollGamma);
+        yawRollW = f32((yawRollZ * yawRollZ + yawRollW * yawRollW) * rollGamma);
+
+        if (Math.abs(yawRollY) < 1.0)
+        {
+            // in range
+        }
+        else if (yawRollY - 1.0 > 0.0)
+        {
+            yawRollY = 1.0;
+        }
+        else if (yawRollY + 1.0 < 0.0)
+        {
+            yawRollY = -1.0;
+        }
+        let theta = f32(Math.asin(yawRollY));
+        if (yawRollW < 0.0)
+        {
+            theta = f32(XM_PI - theta);
+        }
+        if (theta < 0.0)
+        {
+            theta = f32(theta + XM_PI);
+        }
+
+        out[0] = theta * 2.0;
+        out[1] = phi;
+        out[2] = psi;
+        return out;
+    } // TriMath.cpp:358
 }
 
+const f32 = Math.fround;
+
+const scratch = {
+    vec3_0: new Float32Array(3),
+    quat_0: new Float32Array(4),
+    quat_1: new Float32Array(4),
+    mat4_0: new Float32Array(16),
+    mat4_1: new Float32Array(16),
+    sq: new Float32Array(3),
+    quat: new Float32Array(5),
+    ret: new Float32Array(5),
+    tmp: new Float64Array(12),
+    src: new Float64Array(16)
+};

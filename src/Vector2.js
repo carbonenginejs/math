@@ -8,7 +8,7 @@
 // `float * Vector2` (:152) is `scale`.
 
 import { allocView, freeView } from "./pool.js";
-const f32 = Math.fround;
+import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
 
 /**
  * Carbon Vector2
@@ -143,4 +143,37 @@ export class Vector2
         out[1] = y * length;
         return out;
     } // Vector2_inline.h:164
+
+    /**
+     * Carbon: TriLinearToGamma( const Vector2& value ) (TriUtil.h:72-75)
+     * @param {Float32Array} out - may alias value
+     * @param {Float32Array} value
+     * @returns {Float32Array} out
+     */
+    static linearToGamma(out, value)
+    {
+        out[0] = Math.pow(value[0], GAMMA_ENCODE);
+        out[1] = Math.pow(value[1], GAMMA_ENCODE);
+        return out;
+    } // TriUtil.h:72
+
+    /**
+     * Carbon: TriGammaToLinear( const Vector2& value ) (TriUtil.h:150-153)
+     * @param {Float32Array} out - may alias value
+     * @param {Float32Array} value
+     * @returns {Float32Array} out
+     */
+    static gammaToLinear(out, value)
+    {
+        out[0] = Math.pow(value[0], GAMMA_DECODE);
+        out[1] = Math.pow(value[1], GAMMA_DECODE);
+        return out;
+    } // TriUtil.h:150
 }
+
+// The gamma conversions are Carbon's TriUtil functions (trinity/trinity/TriUtil.h:49-201), which Carbon overloads
+// on float, Vector2, Vector3, Vector4 and Color; each type has its own here, and scalar has the float's. Vector4
+// and Color are both four floats and compute the same thing, so Color's calls Vector4's. Each conversion is a float
+// pow per component (XMVectorPow); native transcendental parity is not certified (see the package documentation).
+
+const f32 = Math.fround;

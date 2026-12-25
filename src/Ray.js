@@ -1,4 +1,7 @@
+import { Matrix } from "./Matrix.js";
+import { Vector3 } from "./Vector3.js";
 import { allocView, freeView } from "./pool.js";
+
 /**
  * Carbon Ray — literal port of math\include\Ray.h / Ray_inline.h
  *
@@ -96,4 +99,63 @@ export class Ray
         out[5] = r[5];
         return out;
     }
+
+    // ------------------------------------------------------------------------------------
+    // Coordinate system conversion
+    // ------------------------------------------------------------------------------------
+
+    /**
+     * Carbon: ConvertProjectionCoordToWorldPickRay (TriMath.cpp:1070-1102)
+     * Unprojects projection-space (x, y) at z 0 and z 0.5 through the inverse projection and
+     * view, giving a world ray start and unit direction.
+     * @param {number} x
+     * @param {number} y
+     * @param {Float32Array} projMat
+     * @param {Float32Array} viewMat
+     * @param {Float32Array} rayStart - receives the ray start
+     * @param {Float32Array} rayDir - receives the ray direction
+     * @returns {boolean} false when either matrix is singular (outputs untouched)
+     */
+    static fromProjectionCoord(x, y, projMat, viewMat, rayStart, rayDir)
+    {
+        const { mat4_0, mat4_1, vec3_0 } = scratch;
+        if (!Matrix.tryInvert(mat4_0, projMat))
+        {
+            return false;
+        }
+        if (!Matrix.tryInvert(mat4_1, viewMat))
+        {
+            return false;
+        }
+
+        rayStart[0] = x;
+        rayStart[1] = y;
+        rayStart[2] = 0.0;
+        // TransformCoord divides by w: this unprojects
+        Matrix.transformCoord(rayStart, rayStart, mat4_0);
+        Matrix.transformCoord(rayStart, rayStart, mat4_1);
+
+        vec3_0[0] = x;
+        vec3_0[1] = y;
+        vec3_0[2] = 0.5;
+        Matrix.transformCoord(vec3_0, vec3_0, mat4_0);
+        Matrix.transformCoord(vec3_0, vec3_0, mat4_1);
+
+        Vector3.subtract(vec3_0, vec3_0, rayStart);
+        Vector3.normalize(rayDir, vec3_0);
+        return true;
+    } // TriMath.cpp:1070
 }
+
+const scratch = {
+    vec3_0: new Float32Array(3),
+    quat_0: new Float32Array(4),
+    quat_1: new Float32Array(4),
+    mat4_0: new Float32Array(16),
+    mat4_1: new Float32Array(16),
+    sq: new Float32Array(3),
+    quat: new Float32Array(5),
+    ret: new Float32Array(5),
+    tmp: new Float64Array(12),
+    src: new Float64Array(16)
+};

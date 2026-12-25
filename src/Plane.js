@@ -1,4 +1,5 @@
 import { allocView, freeView } from "./pool.js";
+
 /**
  * Carbon Plane — literal port of math\include\Plane.h / Plane_inline.h
  *
@@ -126,21 +127,12 @@ export class Plane
      * @param {plane} b
      * @returns {Boolean}
      */
-    static equals(a, b)
+    static exactEquals(a, b)
     {
         return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
     }
 
-    /**
-     * Exact inequality (operator !=)  // Plane_inline.h:75
-     * @param {plane} a
-     * @param {plane} b
-     * @returns {Boolean}
-     */
-    static notEquals(a, b)
-    {
-        return a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] || a[3] !== b[3];
-    }
+    
 
     /**
      * Intersects a line (v1,v2) with the plane; returns Carbon's pair.first, writes pair.second to outPoint  // Plane_inline.h:88

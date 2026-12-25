@@ -1,4 +1,5 @@
-import { Quaternion } from "./quaternion.js";
+import { Quaternion } from "./Quaternion.js";
+import { Vector3 } from "./Vector3.js";
 import { allocView, freeView } from "./pool.js";
 
 /**
@@ -19,9 +20,9 @@ import { allocView, freeView } from "./pool.js";
  * Overload folding (documented deviations from 1:1 names):
  * - Inverse(m) is inverse(out, m) (singular copies m to out, as Matrix.cpp:7); JS sees
  *   it and Inverse(out, m) as the same (out, m), so the bare name is the form Carbon's
- *   code calls. Inverse(out, det, m) is inverse__Det(out, m), returning the determinant
- *   and leaving out untouched when singular; Inverse(out, m) is inverse__Out(out, m).
- * - TransformationMatrix's 6-pointer overload is transformationMatrixCentered.
+ *   code calls. Inverse(out, det, m) is invertDeterminant(out, m), returning the determinant
+ *   and leaving out untouched when singular; Inverse(out, m) is tryInvert(out, m).
+ * - TransformationMatrix's 6-pointer overload is fromTransformationCentered.
  * - Transform's Vector4/Vector3/Vector2 overloads dispatch on input length.
  * - The four TransformCoords batch overloads fold to one explicit
  *   offset/stride form (strides in floats).
@@ -329,7 +330,7 @@ export class Matrix
      * @param {matrix} out
      * @returns {matrix} out
      */
-    static identityMatrix(out)
+    static identity(out)
     {
         return Matrix.set(out,
             1, 0, 0, 0,
@@ -341,7 +342,7 @@ export class Matrix
     /**
      * Carbon: TranslationMatrix (math/include/Matrix.h:76-77)
      * Routes Carbon's two overloads by arity, which JS sees exactly; engine code calls
-     * translationMatrix__XYZ or translationMatrix__Vector3.
+     * fromTranslationValues or fromTranslation.
      * @param {matrix} out
      * @param {number|Float32Array} x X, or the translation vector
      * @param {number} [y]
@@ -350,8 +351,8 @@ export class Matrix
      */
     static translationMatrix(out, x, y, z)
     {
-        if (y === undefined) return Matrix.translationMatrix__Vector3(out, x);
-        return Matrix.translationMatrix__XYZ(out, x, y, z);
+        if (y === undefined) return Matrix.fromTranslation(out, x);
+        return Matrix.fromTranslationValues(out, x, y, z);
     }
 
     /**
@@ -362,7 +363,7 @@ export class Matrix
      * @param {number} z
      * @returns {matrix} out
      */
-    static translationMatrix__XYZ(out, x, y, z)
+    static fromTranslationValues(out, x, y, z)
     {
         return Matrix.set(out,
             1, 0, 0, 0,
@@ -377,7 +378,7 @@ export class Matrix
      * @param {Float32Array} translation
      * @returns {matrix} out
      */
-    static translationMatrix__Vector3(out, translation)
+    static fromTranslation(out, translation)
     {
         return Matrix.set(out,
             1, 0, 0, 0,
@@ -389,7 +390,7 @@ export class Matrix
     /**
      * Carbon: ScalingMatrix (math/include/Matrix.h:78-79)
      * Routes Carbon's two overloads by arity, which JS sees exactly; engine code calls
-     * scalingMatrix__XYZ or scalingMatrix__Vector3.
+     * fromScalingValues or fromScaling.
      * @param {matrix} out
      * @param {number|Float32Array} sx X scale, or the scaling vector
      * @param {number} [sy]
@@ -398,8 +399,8 @@ export class Matrix
      */
     static scalingMatrix(out, sx, sy, sz)
     {
-        if (sy === undefined) return Matrix.scalingMatrix__Vector3(out, sx);
-        return Matrix.scalingMatrix__XYZ(out, sx, sy, sz);
+        if (sy === undefined) return Matrix.fromScaling(out, sx);
+        return Matrix.fromScalingValues(out, sx, sy, sz);
     }
 
     /**
@@ -410,7 +411,7 @@ export class Matrix
      * @param {number} sz
      * @returns {matrix} out
      */
-    static scalingMatrix__XYZ(out, sx, sy, sz)
+    static fromScalingValues(out, sx, sy, sz)
     {
         return Matrix.set(out,
             sx, 0, 0, 0,
@@ -425,7 +426,7 @@ export class Matrix
      * @param {Float32Array} scaling
      * @returns {matrix} out
      */
-    static scalingMatrix__Vector3(out, scaling)
+    static fromScaling(out, scaling)
     {
         return Matrix.set(out,
             scaling[0], 0, 0, 0,
@@ -437,7 +438,7 @@ export class Matrix
     /**
      * Carbon: RotationMatrix (math/include/Matrix.h:80-81)
      * Routes Carbon's two overloads by arity, which JS sees exactly; engine code calls
-     * rotationMatrix__Quaternion or rotationMatrix__AxisAngle.
+     * fromQuat or fromAxisAngle.
      * @param {matrix} out
      * @param {Float32Array} a Quaternion, or the rotation axis
      * @param {number} [angle]
@@ -445,8 +446,8 @@ export class Matrix
      */
     static rotationMatrix(out, a, angle)
     {
-        if (angle !== undefined) return Matrix.rotationMatrix__AxisAngle(out, a, angle);
-        return Matrix.rotationMatrix__Quaternion(out, a);
+        if (angle !== undefined) return Matrix.fromAxisAngle(out, a, angle);
+        return Matrix.fromQuat(out, a);
     }
 
     /**
@@ -455,7 +456,7 @@ export class Matrix
      * @param {Float32Array} q - quaternion [x, y, z, w]
      * @returns {matrix} out
      */
-    static rotationMatrix__Quaternion(out, q)
+    static fromQuat(out, q)
     {
         const x = q[0], y = q[1], z = q[2], w = q[3];
         out[0] = 1.0 - 2.0 * (y * y + z * z);
@@ -485,7 +486,7 @@ export class Matrix
      * @param {number} angle
      * @returns {matrix} out
      */
-    static rotationMatrix__AxisAngle(out, axis, angle)
+    static fromAxisAngle(out, axis, angle)
     {
         const vec3_0 = v3Normalize(scratch.vec3_0, axis[0], axis[1], axis[2]);
         const nx = vec3_0[0], ny = vec3_0[1], nz = vec3_0[2];
@@ -518,7 +519,7 @@ export class Matrix
      * @param {number} angle
      * @returns {matrix} out
      */
-    static rotationXMatrix(out, angle)
+    static fromXRotation(out, angle)
     {
         const sinAngle = Math.sin(angle);
         const cosAngle = Math.cos(angle);
@@ -535,7 +536,7 @@ export class Matrix
      * @param {number} angle
      * @returns {matrix} out
      */
-    static rotationYMatrix(out, angle)
+    static fromYRotation(out, angle)
     {
         const sinAngle = Math.sin(angle);
         const cosAngle = Math.cos(angle);
@@ -552,7 +553,7 @@ export class Matrix
      * @param {number} angle
      * @returns {matrix} out
      */
-    static rotationZMatrix(out, angle)
+    static fromZRotation(out, angle)
     {
         const sinAngle = Math.sin(angle);
         const cosAngle = Math.cos(angle);
@@ -573,7 +574,7 @@ export class Matrix
     static orthoNormalBasisZ(out, z)
     {
         const vec3_0 = v3Normalize(scratch.vec3_0, z[0], z[1], z[2]);
-        Matrix.identityMatrix(out);
+        Matrix.identity(out);
         out[8] = vec3_0[0];
         out[9] = vec3_0[1];
         out[10] = vec3_0[2];
@@ -609,7 +610,7 @@ export class Matrix
      */
     static orthographicProjection(out, width, height, zNear, zFar)
     {
-        Matrix.identityMatrix(out);
+        Matrix.identity(out);
         out[0] = 2.0 / width;
         out[5] = 2.0 / height;
         out[10] = 1.0 / (zNear - zFar);
@@ -629,7 +630,7 @@ export class Matrix
      * @param {Float32Array} translation - 3 floats
      * @returns {matrix} out
      */
-    static transformationMatrix(out, scaling, rotation, translation)
+    static fromScalingRotationTranslation(out, scaling, rotation, translation)
     {
         const f = Math.fround;
         const sx = f(scaling[0]), sy = f(scaling[1]), sz = f(scaling[2]);
@@ -698,7 +699,7 @@ export class Matrix
      * @param {?Float32Array} translation - 3 floats or null
      * @returns {matrix} out
      */
-    static transformationMatrixCentered(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
+    static fromTransformationCentered(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
     {
         const { mat4_0, mat4_1, mat4_2, mat4_3, mat4_4, mat4_5, mat4_6 } = scratch;
 
@@ -723,41 +724,41 @@ export class Matrix
             pty = translation[1];
             ptz = translation[2];
         }
-        Matrix.identityMatrix(mat4_0);
+        Matrix.identity(mat4_0);
         mat4_0[12] = -pscx;
         mat4_0[13] = -pscy;
         mat4_0[14] = -pscz;
         if (!scalingRotation)
         {
-            Matrix.identityMatrix(mat4_1);
-            Matrix.identityMatrix(mat4_3);
+            Matrix.identity(mat4_1);
+            Matrix.identity(mat4_3);
         }
         else
         {
-            Matrix.rotationMatrix__Quaternion(mat4_3, scalingRotation);
-            Matrix.inverse(mat4_1, mat4_3);
+            Matrix.fromQuat(mat4_3, scalingRotation);
+            Matrix.invert(mat4_1, mat4_3);
         }
         if (!scaling)
         {
-            Matrix.identityMatrix(mat4_2);
+            Matrix.identity(mat4_2);
         }
         else
         {
-            Matrix.scalingMatrix__Vector3(mat4_2, scaling);
+            Matrix.fromScaling(mat4_2, scaling);
         }
         if (!rotation)
         {
-            Matrix.identityMatrix(mat4_5);
+            Matrix.identity(mat4_5);
         }
         else
         {
-            Matrix.rotationMatrix__Quaternion(mat4_5, rotation);
+            Matrix.fromQuat(mat4_5, rotation);
         }
-        Matrix.identityMatrix(mat4_4);
+        Matrix.identity(mat4_4);
         mat4_4[12] = pscx - prcx;
         mat4_4[13] = pscy - prcy;
         mat4_4[14] = pscz - prcz;
-        Matrix.identityMatrix(mat4_6);
+        Matrix.identity(mat4_6);
         mat4_6[12] = prcx + ptx;
         mat4_6[13] = prcy + pty;
         mat4_6[14] = prcz + ptz;
@@ -781,7 +782,7 @@ export class Matrix
      * @param {?Float32Array} translation - 2 floats or null
      * @returns {matrix} out
      */
-    static transformation2DMatrix(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
+    static fromTransformation2D(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
     {
         const { mat4_0, mat4_1, mat4_2, mat4_3, mat4_4, mat4_5, mat4_6 } = scratch;
 
@@ -806,41 +807,41 @@ export class Matrix
             pty = translation[1];
         }
         const ptz = 0;
-        Matrix.identityMatrix(mat4_0);
+        Matrix.identity(mat4_0);
         mat4_0[12] = -pscx;
         mat4_0[13] = -pscy;
         mat4_0[14] = -pscz;
         if (scalingRotation === 0)
         {
-            Matrix.identityMatrix(mat4_1);
-            Matrix.identityMatrix(mat4_3);
+            Matrix.identity(mat4_1);
+            Matrix.identity(mat4_3);
         }
         else
         {
-            Matrix.rotationZMatrix(mat4_3, scalingRotation);
-            Matrix.inverse(mat4_1, mat4_3);
+            Matrix.fromZRotation(mat4_3, scalingRotation);
+            Matrix.invert(mat4_1, mat4_3);
         }
         if (!scaling)
         {
-            Matrix.identityMatrix(mat4_2);
+            Matrix.identity(mat4_2);
         }
         else
         {
-            Matrix.scalingMatrix__XYZ(mat4_2, scaling[0], scaling[1], 1.0);
+            Matrix.fromScalingValues(mat4_2, scaling[0], scaling[1], 1.0);
         }
         if (rotation === 0)
         {
-            Matrix.identityMatrix(mat4_5);
+            Matrix.identity(mat4_5);
         }
         else
         {
-            Matrix.rotationZMatrix(mat4_5, rotation);
+            Matrix.fromZRotation(mat4_5, rotation);
         }
-        Matrix.identityMatrix(mat4_4);
+        Matrix.identity(mat4_4);
         mat4_4[12] = pscx - prcx;
         mat4_4[13] = pscy - prcy;
         mat4_4[14] = pscz - prcz;
-        Matrix.identityMatrix(mat4_6);
+        Matrix.identity(mat4_6);
         mat4_6[12] = prcx + ptx;
         mat4_6[13] = prcy + pty;
         mat4_6[14] = prcz + ptz;
@@ -861,7 +862,7 @@ export class Matrix
      * @param {Float32Array} pup - 3 floats
      * @returns {matrix} out
      */
-    static lookAtMatrix(out, peye, pat, pup)
+    static lookAt(out, peye, pat, pup)
     {
         const ex = peye[0], ey = peye[1], ez = peye[2];
         const vec2x = pat[0] - ex, vec2y = pat[1] - ey, vec2z = pat[2] - ez;
@@ -898,9 +899,9 @@ export class Matrix
      * @param {number} zf
      * @returns {matrix} out
      */
-    static perspectiveFovMatrix(out, fovy, aspect, zn, zf)
+    static perspectiveZO(out, fovy, aspect, zn, zf)
     {
-        Matrix.identityMatrix(out);
+        Matrix.identity(out);
         out[0] = 1.0 / (aspect * Math.tan(fovy / 2.0));
         out[5] = 1.0 / Math.tan(fovy / 2.0);
         out[10] = zf / (zn - zf);
@@ -921,9 +922,9 @@ export class Matrix
      * @param {number} zf
      * @returns {matrix} out
      */
-    static perspectiveOffCenterMatrix(out, l, r, b, t, zn, zf)
+    static perspectiveOffCenter(out, l, r, b, t, zn, zf)
     {
-        Matrix.identityMatrix(out);
+        Matrix.identity(out);
         out[0] = 2.0 * zn / (r - l);
         out[5] = -2.0 * zn / (b - t);
         out[8] = 1.0 + 2.0 * l / (r - l);
@@ -944,9 +945,9 @@ export class Matrix
      * @param {number} zf
      * @returns {matrix} out
      */
-    static orthoMatrix(out, w, h, zn, zf)
+    static orthoCentered(out, w, h, zn, zf)
     {
-        Matrix.identityMatrix(out);
+        Matrix.identity(out);
         out[0] = 2.0 / w;
         out[5] = 2.0 / h;
         out[10] = 1.0 / (zn - zf);
@@ -965,9 +966,9 @@ export class Matrix
      * @param {number} zf
      * @returns {matrix} out
      */
-    static orthoOffCenterMatrix(out, l, r, b, t, zn, zf)
+    static orthoZO(out, l, r, b, t, zn, zf)
     {
-        Matrix.identityMatrix(out);
+        Matrix.identity(out);
         out[0] = 2.0 / (r - l);
         out[5] = 2.0 / (t - b);
         out[10] = 1.0 / (zn - zf);
@@ -1026,7 +1027,7 @@ export class Matrix
      * @param {matrix} m
      * @returns {matrix} out
      */
-    static inverse(out, m)
+    static invert(out, m)
     {
         return inverseInto(out, m);
     } // Matrix.cpp:7
@@ -1041,7 +1042,7 @@ export class Matrix
      * @param {matrix} m
      * @returns {number} determinant
      */
-    static inverse__Det(out, m)
+    static invertDeterminant(out, m)
     {
         const det = Matrix.determinant(m);
         if (det === 0)
@@ -1054,14 +1055,14 @@ export class Matrix
 
     /**
      * Carbon: bool Inverse( Matrix& out, const Matrix& m ) (math/include/Matrix_inline.h:524-528)
-     * Forwards to inverse__Det with a discarded determinant, as Carbon does.
+     * Forwards to invertDeterminant with a discarded determinant, as Carbon does.
      * @param {matrix} out - may alias m
      * @param {matrix} m
      * @returns {boolean} false when m is singular and out was left untouched
      */
-    static inverse__Out(out, m)
+    static tryInvert(out, m)
     {
-        return Matrix.inverse__Det(out, m) !== 0;
+        return Matrix.invertDeterminant(out, m) !== 0;
     } // Matrix_inline.h:524
 
     /**
@@ -1117,8 +1118,8 @@ export class Matrix
     /**
      * Carbon: Transform (math/include/Matrix.h, three overloads)
      * Routes by point.length, exactly 4, 3 or 2, and throws otherwise: a length is all JS
-     * can see of the C++ point type, so engine code calls transform__Vector4,
-     * transform__Vector3 or transform__Vector2.
+     * can see of the C++ point type, so engine code calls transformVector4,
+     * transformVector3 or transformVector2.
      * @param {Float32Array} out - receiving vec4 (may alias point or the matrix)
      * @param {Float32Array} point - 4, 3 or 2 floats
      * @param {matrix} m
@@ -1128,9 +1129,9 @@ export class Matrix
     {
         switch (point.length)
         {
-            case 4: return Matrix.transform__Vector4(out, point, m);
-            case 3: return Matrix.transform__Vector3(out, point, m);
-            case 2: return Matrix.transform__Vector2(out, point, m);
+            case 4: return Matrix.transformVector4(out, point, m);
+            case 3: return Matrix.transformVector3(out, point, m);
+            case 2: return Matrix.transformVector2(out, point, m);
         }
         throw new TypeError(`Matrix.transform: no Carbon overload takes a ${point.length}-component point.`);
     }
@@ -1143,7 +1144,7 @@ export class Matrix
      * @param {matrix} m
      * @returns {Float32Array} out
      */
-    static transform__Vector4(out, point, m)
+    static transformVector4(out, point, m)
     {
         const x = point[0], y = point[1], z = point[2], w = point[3];
         const result0 = x * m[0] + y * m[4] + z * m[8] + w * m[12];
@@ -1165,7 +1166,7 @@ export class Matrix
      * @param {matrix} m
      * @returns {Float32Array} out
      */
-    static transform__Vector3(out, point, m)
+    static transformVector3(out, point, m)
     {
         const x = point[0], y = point[1], z = point[2];
         const result0 = x * m[0] + y * m[4] + z * m[8] + m[12];
@@ -1186,7 +1187,7 @@ export class Matrix
      * @param {matrix} m
      * @returns {Float32Array} out
      */
-    static transform__Vector2(out, v, m)
+    static transformVector2(out, v, m)
     {
         const x = v[0], y = v[1];
         const result0 = x * m[0] + y * m[4] + m[12];
@@ -1282,7 +1283,7 @@ export class Matrix
         }
         else
         {
-            const mat4_7 = Matrix.identityMatrix(scratch.mat4_7);
+            const mat4_7 = Matrix.identity(scratch.mat4_7);
             mat4_7[0] = m[0] / scaling[0];
             mat4_7[1] = m[1] / scaling[0];
             mat4_7[2] = m[2] / scaling[0];
@@ -1292,9 +1293,367 @@ export class Matrix
             mat4_7[8] = m[8] / scaling[2];
             mat4_7[9] = m[9] / scaling[2];
             mat4_7[10] = m[10] / scaling[2];
-            Quaternion.rotationQuaternion__Matrix(rotation, mat4_7);
+            Quaternion.fromMatrix(rotation, mat4_7);
         }
     } // Matrix.cpp:225
+
+    /**
+     * Carbon: IsMirrored (MatrixUtils.cpp:28-31)
+     * @param {Float32Array} m
+     * @returns {boolean} true for a negative determinant
+     */
+    static isMirrored(m)
+    {
+        return Matrix.determinant(m) < 0.0;
+    } // MatrixUtils.cpp:28
+
+    /**
+     * Carbon: DecomposeMirrorAware (MatrixUtils.cpp:33-46)
+     * Decompose, except that a mirrored matrix has row mirrorAxis negated first and the
+     * matching scale component negated after.
+     * @param {Float32Array} scale - receives the scale
+     * @param {Float32Array} rotation - receives the quaternion
+     * @param {Float32Array} translation - receives the translation
+     * @param {Float32Array} m
+     * @param {number} [mirrorAxis=0] Carbon's default argument (MatrixUtils.h:33)
+     */
+    static decomposeMirrorAware(scale, rotation, translation, m, mirrorAxis = 0)
+    {
+        if (!Matrix.isMirrored(m))
+        {
+            Matrix.decompose(scale, rotation, translation, m);
+            return;
+        }
+        const mirrored = Matrix.copy(scratch.mat4_0, m);
+        mirrored[mirrorAxis * 4] = -mirrored[mirrorAxis * 4];
+        mirrored[mirrorAxis * 4 + 1] = -mirrored[mirrorAxis * 4 + 1];
+        mirrored[mirrorAxis * 4 + 2] = -mirrored[mirrorAxis * 4 + 2];
+        Matrix.decompose(scale, rotation, translation, mirrored);
+        scale[mirrorAxis] = -scale[mirrorAxis];
+    } // MatrixUtils.cpp:33
+
+    /**
+     * Carbon: DeconstructProjectionMatrix (MatrixUtils.cpp:48-63)
+     * Aspect ratio, field of view and clip distances of a perspective projection. Carbon's
+     * comment derives front = -_43/_33 for a left-handed matrix; the code is _43/_33, which
+     * is the near distance for the right-handed projections Carbon builds.
+     * Adapted: Carbon writes four `float&` outputs; JS has no float references, so they land
+     * in one caller-owned array, out = [asp, fov, frontClip, backClip].
+     * @param {Float32Array} out - receives [asp, fov, frontClip, backClip]
+     * @param {Float32Array} proj
+     * @returns {Float32Array} out
+     */
+    static deconstructProjection(out, proj)
+    {
+        out[0] = proj[0] ? proj[5] / proj[0] : 0.0;
+        out[1] = proj[5] ? 2.0 * Math.atan(Math.fround(1.0 / proj[5])) : 0.0;
+        out[2] = proj[10] ? proj[14] / proj[10] : 0.0;
+        out[3] = out[2] * proj[10] / (proj[10] + 1);
+        return out;
+    } // MatrixUtils.cpp:48
+
+    /**
+     * Carbon: TriMatrixCopyFrom3x4( Matrix* out, const Float4x3* in ) (MatrixUtils.cpp:101-116)
+     * Copies the 3x4 into the first three columns; the fourth column of out is unchanged.
+     * @param {Float32Array} out
+     * @param {Float32Array} input - Float4x3, Carbon's `in`
+     * @returns {Float32Array} out
+     */
+    static copyFrom3x4(out, input)
+    {
+        out[0] = input[0];
+        out[4] = input[1];
+        out[8] = input[2];
+        out[12] = input[3];
+        out[1] = input[4];
+        out[5] = input[5];
+        out[9] = input[6];
+        out[13] = input[7];
+        out[2] = input[8];
+        out[6] = input[9];
+        out[10] = input[10];
+        out[14] = input[11];
+        return out;
+    } // MatrixUtils.cpp:98
+
+    /**
+     * Carbon: TriMatrixCopyFrom3x4( Matrix* out, const granny_matrix_3x4* in ) (MatrixUtils.cpp:74-89, WITH_GRANNY)
+     * Indexes (*in)[r][c] exactly as the Float4x3 overload indexes elements[r * 4 + c], so
+     * this returns Matrix.copyFrom3x4's call.
+     * @param {Float32Array} out
+     * @param {Float32Array} input - twelve floats, [r][c] row-major
+     * @returns {Float32Array} out
+     */
+    static copyFrom3x4Granny(out, input)
+    {
+        return Matrix.copyFrom3x4(out, input);
+    } // MatrixUtils.cpp:66
+
+    // ------------------------------------------------------------------------------------
+    // Matrix extensions
+    // ------------------------------------------------------------------------------------
+
+    /**
+     * Carbon: TriMatrixTranspose (TriMath.cpp:526-567)
+     * Transposes, storing only the elements that fit in sizeInBytes (32: 4x2, 48: 4x3, 64: 4x4);
+     * the unstored elements of out keep their values.
+     * @param {Float32Array} out - may alias input
+     * @param {Float32Array} input - Carbon's `in`
+     * @param {number} sizeInBytes
+     * @returns {Float32Array} out
+     */
+    static transposeSizeInBytes(out, input, sizeInBytes)
+    {
+        let f;
+        out[0] = input[0];
+        out[5] = input[5];
+        f = input[1];
+        out[1] = input[4];
+        out[4] = f;
+        f = input[2];
+        out[2] = input[8];
+        if (sizeInBytes > 32)
+        {
+            out[8] = f;
+        }
+        f = input[6];
+        out[6] = input[9];
+        if (sizeInBytes > 32)
+        {
+            out[9] = f;
+        }
+        f = input[3];
+        out[3] = input[12];
+        if (sizeInBytes > 48)
+        {
+            out[12] = f;
+        }
+        f = input[7];
+        out[7] = input[13];
+        if (sizeInBytes > 48)
+        {
+            out[13] = f;
+        }
+        if (sizeInBytes > 32)
+        {
+            out[10] = input[10];
+            f = input[11];
+            out[11] = input[14];
+            if (sizeInBytes > 48)
+            {
+                out[14] = f;
+            }
+            if (sizeInBytes > 48)
+            {
+                out[15] = input[15];
+            }
+        }
+        return out;
+    } // TriMath.cpp:526
+
+    /**
+     * Carbon: TriMatrixRotationArc (TriMath.cpp:570-577)
+     * @param {Float32Array} out
+     * @param {Float32Array} v1
+     * @param {Float32Array} v2
+     * @returns {Float32Array} out
+     */
+    static rotationTo(out, v1, v2)
+    {
+        const { quat_1 } = scratch;
+        Quaternion.rotationTo(quat_1, v1, v2);
+        return Matrix.fromQuat(out, quat_1);
+    } // TriMath.cpp:570
+
+    /**
+     * Carbon: TriMatrixArcFromForward (TriMath.cpp:580-611)
+     * @param {Float32Array} out
+     * @param {Float32Array} v
+     * @returns {Float32Array} out
+     */
+    static arcFromForward(out, v)
+    {
+        const { vec3_0 } = scratch;
+        Vector3.normalize(vec3_0, v);
+        const x = vec3_0[0], y = vec3_0[1], z = vec3_0[2];
+        Matrix.identity(out);
+        if (z < f32(-0.99999))
+        {
+            return out;
+        }
+        if (z > f32(0.99999))
+        {
+            out[5] = -1.0;
+            out[10] = -1.0;
+            return out;
+        }
+        const h = f32((1.0 + z) / f32(x * x + y * y));
+        out[0] = h * y * y - z;
+        out[1] = -h * x * y;
+        out[2] = x;
+
+        out[4] = out[1];
+        out[5] = h * x * x - z;
+        out[6] = y;
+
+        out[8] = -x;
+        out[9] = -y;
+        out[10] = -z;
+        return out;
+    } // TriMath.cpp:580
+
+    /**
+     * Carbon: TriMatrixTranslate( Matrix* out, const Matrix* m, const Vector3* v ) (TriMath.cpp:613-620)
+     * Transforms by m, then translates by v: m * TranslationMatrix(v) without the multiply.
+     * @param {Float32Array} out - may alias m
+     * @param {Float32Array} m
+     * @param {Float32Array} v
+     * @returns {Float32Array} out
+     */
+    static translateAfter(out, m, v)
+    {
+        Matrix.copy(out, m);
+        out[12] += v[0];
+        out[13] += v[1];
+        out[14] += v[2];
+        return out;
+    } // TriMath.cpp:613
+
+    /**
+     * Carbon: TriMatrixTranslate( Matrix* out, const Vector3* v, const Matrix* m ) (TriMath.cpp:622-629)
+     * Translates by v, then transforms by m: TranslationMatrix(v) * m without the multiply.
+     * @param {Float32Array} out - may alias m
+     * @param {Float32Array} v
+     * @param {Float32Array} m
+     * @returns {Float32Array} out
+     */
+    static translateBefore(out, v, m)
+    {
+        const x = v[0], y = v[1], z = v[2];
+        Matrix.copy(out, m);
+        out[12] += x * out[0] + y * out[4] + z * out[8];
+        out[13] += x * out[1] + y * out[5] + z * out[9];
+        out[14] += x * out[2] + y * out[6] + z * out[10];
+        return out;
+    } // TriMath.cpp:622
+
+    /**
+     * Carbon: TriMatrixRotate( Matrix* out, const Matrix* m, const Quaternion* q ) (TriMath.cpp:631-637)
+     * out = m * RotationMatrix(q): transforms by m, then rotates by q.
+     * @param {Float32Array} out - may alias m
+     * @param {Float32Array} m
+     * @param {Float32Array} q
+     * @returns {Float32Array} out
+     */
+    static rotateAfter(out, m, q)
+    {
+        const { mat4_0 } = scratch;
+        Matrix.fromQuat(mat4_0, q);
+        return Matrix.multiply(out, m, mat4_0);
+    } // TriMath.cpp:631
+
+    /**
+     * Carbon: TriMatrixRotate( Matrix* out, const Quaternion* q, const Matrix* m ) (TriMath.cpp:639-645)
+     * out = RotationMatrix(q) * m: rotates by q, then transforms by m.
+     * @param {Float32Array} out - may alias m
+     * @param {Float32Array} q
+     * @param {Float32Array} m
+     * @returns {Float32Array} out
+     */
+    static rotateBefore(out, q, m)
+    {
+        const { mat4_0 } = scratch;
+        Matrix.fromQuat(mat4_0, q);
+        return Matrix.multiply(out, mat4_0, m);
+    } // TriMath.cpp:639
+
+    /**
+     * Carbon: TriMatrixChangeBase (TriMath.cpp:647-671)
+     * Rows X = Cross(up, fwd), Y = up, Z = fwd; no translation.
+     * @param {Float32Array} out
+     * @param {Float32Array} fwd
+     * @param {Float32Array} up
+     * @returns {Float32Array} out
+     */
+    static changeBase(out, fwd, up)
+    {
+        const { vec3_0 } = scratch;
+        Vector3.cross(vec3_0, up, fwd);
+        out[0] = vec3_0[0];
+        out[1] = vec3_0[1];
+        out[2] = vec3_0[2];
+        out[3] = 0.0;
+
+        out[4] = up[0];
+        out[5] = up[1];
+        out[6] = up[2];
+        out[7] = 0.0;
+
+        out[8] = fwd[0];
+        out[9] = fwd[1];
+        out[10] = fwd[2];
+        out[11] = 0.0;
+
+        out[12] = 0.0;
+        out[13] = 0.0;
+        out[14] = 0.0;
+        out[15] = 1.0;
+        return out;
+    } // TriMath.cpp:647
+
+    /**
+     * Carbon: TriMatrixRemoveScaling (TriMath.cpp:683-693)
+     * Normalizes the X, Y and Z basis rows.
+     * @param {Float32Array} out - may alias input
+     * @param {Float32Array} input - Carbon's `in`
+     * @returns {Float32Array} out
+     */
+    static removeScaling(out, input)
+    {
+        if (out !== input)
+        {
+            Matrix.copy(out, input);
+        }
+        Vector3.normalize(Matrix.viewX(out), Matrix.viewX(out));
+        Vector3.normalize(Matrix.viewY(out), Matrix.viewY(out));
+        Vector3.normalize(Matrix.viewZ(out), Matrix.viewZ(out));
+        return out;
+    } // TriMath.cpp:683
+
+    /**
+     * Carbon: TriMatrixRemoveTranslation (TriMath.cpp:704-712)
+     * @param {Float32Array} out - may alias input
+     * @param {Float32Array} input - Carbon's `in`
+     * @returns {Float32Array} out
+     */
+    static removeTranslation(out, input)
+    {
+        if (out !== input)
+        {
+            Matrix.copy(out, input);
+        }
+        out[12] = out[13] = out[14] = 0.0;
+        return out;
+    } // TriMath.cpp:704
+
+    /**
+     * Carbon: TriMatrixOverwriteTranslation (TriMath.cpp:724-734)
+     * @param {Float32Array} out - may alias input
+     * @param {Float32Array} input - Carbon's `in`
+     * @param {Float32Array} t
+     * @returns {Float32Array} out
+     */
+    static setTranslation(out, input, t)
+    {
+        if (out !== input)
+        {
+            Matrix.copy(out, input);
+        }
+        out[12] = t[0];
+        out[13] = t[1];
+        out[14] = t[2];
+        return out;
+    } // TriMath.cpp:724
 }
 
 // ---------------------------------------------------------------------------
@@ -1451,4 +1810,23 @@ const scratch = {
     mat4_5: Matrix.create(),
     mat4_6: Matrix.create(),
     mat4_7: Matrix.create()
+};
+
+const matrixUtilsScratch = {
+    mat4_0: new Float32Array(16)
+};
+
+const f32 = Math.fround;
+
+const triMathScratch = {
+    vec3_0: new Float32Array(3),
+    quat_0: new Float32Array(4),
+    quat_1: new Float32Array(4),
+    mat4_0: new Float32Array(16),
+    mat4_1: new Float32Array(16),
+    sq: new Float32Array(3),
+    quat: new Float32Array(5),
+    ret: new Float32Array(5),
+    tmp: new Float64Array(12),
+    src: new Float64Array(16)
 };

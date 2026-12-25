@@ -1,4 +1,5 @@
 import { allocView, freeView } from "./pool.js";
+
 /**
  * Carbon AxisAlignedBox — literal port of math\include\AxisAlignedBox.h /
  * AxisAlignedBox_inline.h + src\AxisAlignedBox.cpp
@@ -136,23 +137,13 @@ export class AxisAlignedBox
      * @param {axisAlignedBox} b
      * @returns {Boolean}
      */
-    static equals(a, b)
+    static exactEquals(a, b)
     {
         return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] &&
             a[3] === b[3] && a[4] === b[4] && a[5] === b[5];
     }
 
-    /**
-     * Exact inequality (operator !=)  // AxisAlignedBox_inline.h:58
-     * @param {axisAlignedBox} a
-     * @param {axisAlignedBox} b
-     * @returns {Boolean}
-     */
-    static notEquals(a, b)
-    {
-        return a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] ||
-            a[3] !== b[3] || a[4] !== b[4] || a[5] !== b[5];
-    }
+    
 
     /**
      * Writes the box size (max - min) into a vec3  // AxisAlignedBox_inline.h:63
@@ -540,6 +531,7 @@ function transformCoord(outX3, v0, v1, v2, m)
 }
 
 const scratchCorners = new Float32Array(24);
+
 const scratchPos = new Float32Array(3);
 
 /**

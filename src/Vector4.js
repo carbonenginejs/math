@@ -8,7 +8,7 @@
 // `float * Vector4` (:174) is `scale`.
 
 import { allocView, freeView } from "./pool.js";
-const f32 = Math.fround;
+import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
 
 /**
  * Carbon Vector4
@@ -143,7 +143,7 @@ export class Vector4
     } // Vector4_inline.h:150
 
     /** Returns a live xyz subarray view of a vector4 (GetXYZ) */
-    static $xyz(a)
+    static viewXYZ(a)
     {
         return a.subarray(0, 3);
     } // Vector4_inline.h:162
@@ -166,4 +166,45 @@ export class Vector4
         out[3] = -(ax * (by * cz - cy * bz) - ay * (bx * cz - cx * bz) + az * (bx * cy - cx * by));
         return out;
     } // Vector4_inline.h:186
+
+    /**
+     * Carbon: TriLinearToGamma( const Vector4& value ) (TriUtil.h:101-107)
+     * Converts x, y and z; w is copied unchanged.
+     * @param {Float32Array} out - may alias value
+     * @param {Float32Array} value
+     * @returns {Float32Array} out
+     */
+    static linearToGamma(out, value)
+    {
+        const w = value[3];
+        out[0] = Math.pow(value[0], GAMMA_ENCODE);
+        out[1] = Math.pow(value[1], GAMMA_ENCODE);
+        out[2] = Math.pow(value[2], GAMMA_ENCODE);
+        out[3] = w;
+        return out;
+    } // TriUtil.h:101
+
+    /**
+     * Carbon: TriGammaToLinear( const Vector4& value ) (TriUtil.h:179-184)
+     * Converts x, y and z; w is copied unchanged.
+     * @param {Float32Array} out - may alias value
+     * @param {Float32Array} value
+     * @returns {Float32Array} out
+     */
+    static gammaToLinear(out, value)
+    {
+        const w = value[3];
+        out[0] = Math.pow(value[0], GAMMA_DECODE);
+        out[1] = Math.pow(value[1], GAMMA_DECODE);
+        out[2] = Math.pow(value[2], GAMMA_DECODE);
+        out[3] = w;
+        return out;
+    } // TriUtil.h:179
 }
+
+// The gamma conversions are Carbon's TriUtil functions (trinity/trinity/TriUtil.h:49-201), which Carbon overloads
+// on float, Vector2, Vector3, Vector4 and Color; each type has its own here, and scalar has the float's. Vector4
+// and Color are both four floats and compute the same thing, so Color's calls Vector4's. Each conversion is a float
+// pow per component (XMVectorPow); native transcendental parity is not certified (see the package documentation).
+
+const f32 = Math.fround;

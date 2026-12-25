@@ -1,4 +1,5 @@
 import { allocView, freeView } from "./pool.js";
+
 /**
  * Carbon Sphere — literal port of math\include\Sphere.h / Sphere_inline.h + src\Sphere.cpp
  *
@@ -133,21 +134,12 @@ export class Sphere
      * @param {sphere} b
      * @returns {Boolean}
      */
-    static equals(a, b)
+    static exactEquals(a, b)
     {
         return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
     }
 
-    /**
-     * Exact inequality (operator !=)  // Sphere_inline.h:48
-     * @param {sphere} a
-     * @param {sphere} b
-     * @returns {Boolean}
-     */
-    static notEquals(a, b)
-    {
-        return a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] || a[3] !== b[3];
-    }
+    
 
     /**
      * Grows the sphere in place to include a point (mutates s, as Carbon mutates the receiver)  // Sphere_inline.h:53
@@ -320,6 +312,7 @@ function transformCoord(outX3, v0, v1, v2, m)
 }
 
 const scratchA = new Float32Array(3);
+
 const scratchB = new Float32Array(3);
 
 /**

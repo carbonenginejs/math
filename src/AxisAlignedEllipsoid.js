@@ -1,4 +1,4 @@
-import { AxisAlignedBox } from "./axisAlignedBox.js";
+import { AxisAlignedBox } from "./AxisAlignedBox.js";
 
 /**
  * Carbon AxisAlignedEllipsoid — literal port of math\include\AxisAlignedEllipsoid.h /
@@ -82,23 +82,13 @@ export class AxisAlignedEllipsoid
      * @param {axisAlignedEllipsoid} b
      * @returns {Boolean}
      */
-    static equals(a, b)
+    static exactEquals(a, b)
     {
         return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] &&
             a[3] === b[3] && a[4] === b[4] && a[5] === b[5];
     }
 
-    /**
-     * Exact inequality (operator !=)  // AxisAlignedEllipsoid_inline.h:54
-     * @param {axisAlignedEllipsoid} a
-     * @param {axisAlignedEllipsoid} b
-     * @returns {Boolean}
-     */
-    static notEquals(a, b)
-    {
-        return a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] ||
-            a[3] !== b[3] || a[4] !== b[4] || a[5] !== b[5];
-    }
+    
 
     /**
      * Grows the ellipsoid in place to include a point (mutates e, as Carbon mutates the receiver)  // AxisAlignedEllipsoid_inline.h:59
@@ -231,6 +221,7 @@ export class AxisAlignedEllipsoid
 
 // Carbon declares both `const float` (NumConst.h:9-10), so they are float values here too
 const SQRT_THREE = Math.fround(Math.sqrt(3.0));               // NumConst.h:9
+
 const ONE_OVER_SQRT_THREE = Math.fround(1.0 / SQRT_THREE);   // NumConst.h:10
 
 const scratchBox = new Float32Array(6);
@@ -247,6 +238,7 @@ function fromContainingBox(e, box)
 }
 
 const scratchMin = new Float32Array(3);
+
 const scratchMax = new Float32Array(3);
 
 const scratchSphereBox = new Float32Array(6);

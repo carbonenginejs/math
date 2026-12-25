@@ -8,8 +8,9 @@
 // by passing `out === a`; operator!= (:139) is !exactEquals; the free
 // `float * Vector3` (:157) is `scale`.
 
+import * as scalar from "./scalar.js";
 import { allocView, freeView } from "./pool.js";
-const f32 = Math.fround;
+import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
 
 /**
  * Carbon Vector3
@@ -136,7 +137,7 @@ export class Vector3
     } // Vector3_inline.h:133
 
     /** Returns a live xy subarray view of a vector3 (GetXY) */
-    static $xy(a)
+    static viewXY(a)
     {
         return a.subarray(0, 2);
     } // Vector3_inline.h:145
@@ -148,7 +149,7 @@ export class Vector3
     } // Vector3_inline.h:163
 
     /** Returns the squared length of a vector3 */
-    static lengthSq(a)
+    static squaredLength(a)
     {
         return f32(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
     } // Vector3_inline.h:169
@@ -220,7 +221,7 @@ export class Vector3
      * @param {Float32Array} b Second vector.
      * @returns {Float32Array} out
      */
-    static maximize(out, a, b)
+    static max(out, a, b)
     {
         const ax = a[0], ay = a[1], az = a[2];
         const bx = b[0], by = b[1], bz = b[2];
@@ -238,7 +239,7 @@ export class Vector3
      * @param {Float32Array} b Second vector.
      * @returns {Float32Array} out
      */
-    static minimize(out, a, b)
+    static min(out, a, b)
     {
         const ax = a[0], ay = a[1], az = a[2];
         const bx = b[0], by = b[1], bz = b[2];
@@ -287,7 +288,7 @@ export class Vector3
     } // Vector3_inline.h:249
 
     /** Angle in radians between two vectors that are not necessarily normalized */
-    static angleFromNonNormalized(a, b)
+    static angle(a, b)
     {
         const dot = Vector3.dot(a, b);
         let lenTimesLen = f32(Vector3.length(a) * Vector3.length(b));
@@ -346,4 +347,322 @@ export class Vector3
         }
         return f32(Math.sqrt(radius));
     } // Vector3.cpp:7
+
+    /**
+     * Carbon: TRITRANSFORMAXIS (blue/include/ITriConstants.h:74-78)
+     * Declared here because the maths library imports nothing outside itself; Carbon declares it with
+     * the other ITriConstants enums.
+     * @enum {number}
+     */
+    static TRITRANSFORMAXIS = Object.freeze({
+        TRITA_X: 0,
+        TRITA_Y: 1,
+        TRITA_Z: 2
+    });
+
+    // ------------------------------------------------------------------------------------
+    // Vector extensions
+    // ------------------------------------------------------------------------------------
+
+    /**
+     * Carbon: TriVectorIsIdentical (TriMath.cpp:24-27)
+     * @param {Float32Array} v1
+     * @param {Float32Array} v2
+     * @param {number} [epsilon=1e-5] Carbon's default argument (TriMath.h:42)
+     * @returns {boolean}
+     */
+    static equals(v1, v2, epsilon = f32(1e-5))
+    {
+        const dx = f32(v1[0] - v2[0]), dy = f32(v1[1] - v2[1]), dz = f32(v1[2] - v2[2]);
+        return f32(dx * dx + dy * dy + dz * dz) < f32(epsilon * epsilon);
+    } // TriMath.cpp:24
+
+    /**
+     * Carbon: TriVectorRotateQuaternion (TriMath.cpp:29-56)
+     * q * v * conjugate(q), treating v as a pure quaternion.
+     * @param {Float32Array} out - may alias v
+     * @param {Float32Array} v
+     * @param {Float32Array} q
+     * @returns {Float32Array} out
+     */
+    static transformQuat(out, v, q)
+    {
+        const ww = q[3] * q[3], wx = q[3] * q[0], wy = q[3] * q[1], wz = q[3] * q[2];
+        const xx = q[0] * q[0], xy = q[0] * q[1], xz = q[0] * q[2];
+        const yy = q[1] * q[1], yz = q[1] * q[2];
+        const zz = q[2] * q[2];
+        const x = v[0], y = v[1], z = v[2];
+        out[0] = x * (ww + xx - yy - zz) + 2.0 * (y * (xy - wz) + z * (xz + wy));
+        out[1] = y * (ww - xx + yy - zz) + 2.0 * (x * (xy + wz) + z * (yz - wx));
+        out[2] = z * (ww - xx - yy + zz) + 2.0 * (x * (xz - wy) + y * (yz + wx));
+        return out;
+    } // TriMath.cpp:29
+
+    /**
+     * Carbon: TriVectorProjectOnPlane (TriMath.cpp:60-66)
+     * Projects a point onto the plane through p0 with normal n.
+     * @param {Float32Array} out - may alias any input
+     * @param {Float32Array} point
+     * @param {Float32Array} p0
+     * @param {Float32Array} n
+     * @returns {Float32Array} out
+     */
+    static projectOnPlane(out, point, p0, n)
+    {
+        const px = point[0], py = point[1], pz = point[2];
+        const d = f32((px - p0[0]) * n[0] + (py - p0[1]) * n[1] + (pz - p0[2]) * n[2]);
+        out[0] = px - n[0] * d;
+        out[1] = py - n[1] * d;
+        out[2] = pz - n[2] * d;
+        return out;
+    } // TriMath.cpp:60
+
+    /**
+     * Carbon: TriVectorRotateToPlane (TriMath.cpp:69-79)
+     * Projects onto the plane, then restores the point's original distance from p0.
+     * @param {Float32Array} out - may alias any input
+     * @param {Float32Array} point
+     * @param {Float32Array} p0
+     * @param {Float32Array} n
+     * @returns {Float32Array} out
+     */
+    static rotateToPlane(out, point, p0, n)
+    {
+        const { vec3_0 } = scratch;
+        const p0x = p0[0], p0y = p0[1], p0z = p0[2];
+        Vector3.subtract(vec3_0, point, p0);
+        const length = f32(Vector3.length(vec3_0));
+        Vector3.projectOnPlane(vec3_0, point, p0, n);
+        vec3_0[0] -= p0x;
+        vec3_0[1] -= p0y;
+        vec3_0[2] -= p0z;
+        Vector3.normalize(vec3_0, vec3_0);
+        out[0] = vec3_0[0] * length + p0x;
+        out[1] = vec3_0[1] * length + p0y;
+        out[2] = vec3_0[2] * length + p0z;
+        return out;
+    } // TriMath.cpp:69
+
+    /**
+     * Carbon: TriVectorRotateMatrix (TriMath.cpp:81-94)
+     * Rotates by the matrix's upper 3x3, ignoring translation.
+     * @param {Float32Array} out - may alias v
+     * @param {Float32Array} v
+     * @param {Float32Array} m
+     * @returns {Float32Array} out
+     */
+    static rotateByMatrix(out, v, m)
+    {
+        const x = v[0], y = v[1], z = v[2];
+        out[0] = x * m[0] + y * m[4] + z * m[8];
+        out[1] = x * m[1] + y * m[5] + z * m[9];
+        out[2] = x * m[2] + y * m[6] + z * m[10];
+        return out;
+    } // TriMath.cpp:81
+
+    /**
+     * Carbon: TriVectorRotatedBasisQuaternion (TriMath.cpp:101-127)
+     * Rotates the unit basis vector `xyz` by q, using Carbon's extended-array indexing.
+     * @param {Float32Array} out
+     * @param {number} xyz - TRITRANSFORMAXIS
+     * @param {Float32Array} q
+     * @returns {Float32Array} out
+     */
+    static rotatedBasisQuaternion(out, xyz, q)
+    {
+        const { sq, quat, ret } = scratch;
+        const ww = f32(q[3] * q[3]);
+        sq[0] = -q[0] * q[0];
+        sq[1] = -q[1] * q[1];
+        sq[2] = -q[2] * q[2];
+        quat[0] = q[0];
+        quat[1] = q[1];
+        quat[2] = q[2];
+        quat[3] = q[0];
+        quat[4] = q[1];
+        sq[xyz] = -sq[xyz];
+        const basis0 = ww + sq[0] + sq[1] + sq[2];
+        const basis1 = 2.0 * (quat[xyz] * quat[xyz + 1] + q[3] * quat[xyz + 2]);
+        const basis2 = 2.0 * (quat[xyz] * quat[xyz + 2] - q[3] * quat[xyz + 1]);
+        ret[0] = basis2;
+        ret[1] = basis1;
+        ret[2] = basis0;
+        ret[3] = basis2;
+        ret[4] = basis1;
+        out[0] = ret[xyz + 2];
+        out[1] = ret[xyz + 1];
+        out[2] = ret[xyz];
+        return out;
+    } // TriMath.cpp:101
+
+    /**
+     * Carbon: TriVectorRotatedBasisMatrix (TriMath.cpp:131-138)
+     * @param {Float32Array} out
+     * @param {number} xyz - TRITRANSFORMAXIS
+     * @param {Float32Array} m
+     * @returns {Float32Array} out
+     */
+    static rotatedBasisMatrix(out, xyz, m)
+    {
+        out[0] = m[xyz * 4];
+        out[1] = m[xyz * 4 + 1];
+        out[2] = m[xyz * 4 + 2];
+        return out;
+    } // TriMath.cpp:131
+
+    /**
+     * Carbon: TriVectorSpherical (TriMath.cpp:140-151)
+     * @param {Float32Array} v - receives the vector
+     * @param {number} phi
+     * @param {number} theta
+     * @param {number} rad
+     * @returns {Float32Array} v
+     */
+    static fromSpherical(v, phi, theta, rad)
+    {
+        v[0] = rad * Math.sin(phi);
+        v[2] = v[0] * Math.sin(theta);
+        v[0] *= Math.cos(theta);
+        v[1] = rad * Math.cos(phi);
+        return v;
+    } // TriMath.cpp:140
+
+    /**
+     * Carbon: TriVectorExponentialDecayInteger( pos, x, v, a, m, k, t ) (TriMath.cpp:153-164)
+     * Position under exponential drag; computes the decay factor e^(-k t / m) itself.
+     * @param {Float32Array} pos - receives the position; may alias any vector input
+     * @param {Float32Array} pos0
+     * @param {Float32Array} vel0
+     * @param {Float32Array} acc0
+     * @param {number} mass
+     * @param {number} drag
+     * @param {number} time
+     * @returns {Float32Array} pos
+     */
+    static exponentialDecayPosition(pos, pos0, vel0, acc0, mass, drag, time)
+    {
+        const pow = f32(Math.pow(scalar.E, -drag * time / mass));
+        for (let i = 0; i < 3; ++i)
+        {
+            pos[i] = pos0[i] + acc0[i] * time / drag + mass * (vel0[i] * drag - acc0[i]) / (drag * drag) * (1.0 - pow);
+        }
+        return pos;
+    } // TriMath.cpp:153
+
+    /**
+     * Carbon: TriVectorExponentialDecayInteger( pos, x, v, a, m, k, t, pow ) (TriMath.cpp:178-190)
+     * As Vector3.exponentialDecayPosition with the caller's precomputed decay factor.
+     * @param {Float32Array} pos - receives the position; may alias any vector input
+     * @param {Float32Array} x
+     * @param {Float32Array} v
+     * @param {Float32Array} a
+     * @param {number} m
+     * @param {number} k
+     * @param {number} t
+     * @param {number} pow
+     * @returns {Float32Array} pos
+     */
+    static exponentialDecayPositionPow(pos, x, v, a, m, k, t, pow)
+    {
+        for (let i = 0; i < 3; ++i)
+        {
+            pos[i] = x[i] + a[i] * t / k + m * (v[i] * k - a[i]) / (k * k) * (1.0 - pow);
+        }
+        return pos;
+    } // TriMath.cpp:178
+
+    /**
+     * Carbon: TriVectorExponentialDecay( vel, v, a, m, k, t ) (TriMath.cpp:166-176)
+     * Velocity under exponential drag; computes the decay factor e^(-k t / m) itself.
+     * @param {Float32Array} vel - receives the velocity; may alias any vector input
+     * @param {Float32Array} vel0
+     * @param {Float32Array} acc0
+     * @param {number} mass
+     * @param {number} drag
+     * @param {number} time
+     * @returns {Float32Array} vel
+     */
+    static exponentialDecayVelocity(vel, vel0, acc0, mass, drag, time)
+    {
+        const pow = f32(Math.pow(scalar.E, -drag * time / mass));
+        for (let i = 0; i < 3; ++i)
+        {
+            const terminal = f32(acc0[i] / drag);
+            vel[i] = terminal + (vel0[i] - terminal) * pow;
+        }
+        return vel;
+    } // TriMath.cpp:166
+
+    /**
+     * Carbon: TriVectorExponentialDecay( vel, v, a, k, pow ) (TriMath.cpp:192-201)
+     * As Vector3.exponentialDecayVelocity with the caller's precomputed decay factor.
+     * @param {Float32Array} vel - receives the velocity; may alias any vector input
+     * @param {Float32Array} v
+     * @param {Float32Array} a
+     * @param {number} k
+     * @param {number} pow
+     * @returns {Float32Array} vel
+     */
+    static exponentialDecayVelocityPow(vel, v, a, k, pow)
+    {
+        for (let i = 0; i < 3; ++i)
+        {
+            const terminal = f32(a[i] / k);
+            vel[i] = terminal + (v[i] - terminal) * pow;
+        }
+        return vel;
+    } // TriMath.cpp:192
+
+    /**
+     * Carbon: IsFinite( const Vector3& vec ) (TriMath.cpp:891-894)
+     * @param {Float32Array} vec
+     * @returns {boolean}
+     */
+    static isFinite(vec)
+    {
+        return scalar.isFinite(vec[0]) && scalar.isFinite(vec[1]) && scalar.isFinite(vec[2]);
+    } // TriMath.cpp:891
+
+    /**
+     * Carbon: TriLinearToGamma( const Vector3& value ) (TriUtil.h:86-89)
+     * @param {Float32Array} out - may alias value
+     * @param {Float32Array} value
+     * @returns {Float32Array} out
+     */
+    static linearToGamma(out, value)
+    {
+        out[0] = Math.pow(value[0], GAMMA_ENCODE);
+        out[1] = Math.pow(value[1], GAMMA_ENCODE);
+        out[2] = Math.pow(value[2], GAMMA_ENCODE);
+        return out;
+    } // TriUtil.h:86
+
+    /**
+     * Carbon: TriGammaToLinear( const Vector3& value ) (TriUtil.h:164-167)
+     * @param {Float32Array} out - may alias value
+     * @param {Float32Array} value
+     * @returns {Float32Array} out
+     */
+    static gammaToLinear(out, value)
+    {
+        out[0] = Math.pow(value[0], GAMMA_DECODE);
+        out[1] = Math.pow(value[1], GAMMA_DECODE);
+        out[2] = Math.pow(value[2], GAMMA_DECODE);
+        return out;
+    } // TriUtil.h:164
 }
+
+const f32 = Math.fround;
+
+const scratch = {
+    vec3_0: new Float32Array(3),
+    quat_0: new Float32Array(4),
+    quat_1: new Float32Array(4),
+    mat4_0: new Float32Array(16),
+    mat4_1: new Float32Array(16),
+    sq: new Float32Array(3),
+    quat: new Float32Array(5),
+    ret: new Float32Array(5),
+    tmp: new Float64Array(12),
+    src: new Float64Array(16)
+};
