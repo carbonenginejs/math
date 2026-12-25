@@ -26,6 +26,7 @@ export class Vector4
      * Takes a Vector4 from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
      * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
      * `unalloc`.
+     * @meta.cjs
      * @returns {Float32Array} The vector, 4 floats.
      */
     static alloc()
@@ -35,6 +36,7 @@ export class Vector4
 
     /**
      * Hands a Vector4 from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array} a The vector; the caller no longer uses it.
      * @returns {void}
      */

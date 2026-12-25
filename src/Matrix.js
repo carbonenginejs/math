@@ -52,6 +52,7 @@ export class Matrix
      * Takes a Matrix from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
      * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
      * `unalloc`.
+     * @meta.cjs
      * @returns {Float32Array} The matrix, 16 floats.
      */
     static alloc()
@@ -61,6 +62,7 @@ export class Matrix
 
     /**
      * Hands a Matrix from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array} a The matrix; the caller no longer uses it.
      * @returns {void}
      */
@@ -1368,6 +1370,7 @@ export class Matrix
      * every scale positive and reads the rotation from the improper basis; glTF node matrices and SKINR placements must
      * recompose exactly, so a reflected basis negates X here, and a zero-length axis is rebuilt from the others. The
      * rotation is read with `Quaternion.fromMatrix` from the scale-normalized basis.
+     * @meta.cjs
      * @param {Float32Array} scaling - receiving vec3
      * @param {Float32Array} rotation - receiving quaternion
      * @param {Float32Array} translation - receiving vec3

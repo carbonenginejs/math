@@ -28,6 +28,7 @@ export class Sphere
      * Takes a Sphere from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
      * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
      * `unalloc`.
+     * @meta.cjs
      * @returns {Float32Array} The sphere, 4 floats.
      */
     static alloc()
@@ -37,6 +38,7 @@ export class Sphere
 
     /**
      * Hands a Sphere from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array} a The sphere; the caller no longer uses it.
      * @returns {void}
      */

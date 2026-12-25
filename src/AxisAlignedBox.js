@@ -34,6 +34,7 @@ export class AxisAlignedBox
      * Takes a AxisAlignedBox from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
      * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
      * `unalloc`.
+     * @meta.cjs
      * @returns {Float32Array} The box, 6 floats.
      */
     static alloc()
@@ -43,6 +44,7 @@ export class AxisAlignedBox
 
     /**
      * Hands a AxisAlignedBox from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array} a The box; the caller no longer uses it.
      * @returns {void}
      */

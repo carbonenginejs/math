@@ -30,6 +30,7 @@ function binOf(Type, length)
  * Takes an array of a type and length from its bin, or makes one when none waits. Its contents are whatever it last
  * held.
  *
+ * @meta.cjs
  * @param {Function} Type A typed-array constructor.
  * @param {number} length The array length.
  * @returns {ArrayBufferView} The array.
@@ -43,6 +44,7 @@ export function allocView(Type, length)
 /**
  * Hands an array back to the bin of its type and length.
  *
+ * @meta.cjs
  * @param {ArrayBufferView} array The array; the caller no longer uses it.
  * @returns {void}
  */

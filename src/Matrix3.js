@@ -10,6 +10,7 @@ export class Matrix3
 {
     /**
      * Ours: the identity, as gl-matrix's `mat3.create` makes it.
+     * @meta.cjs
      * @returns {matrix3}
      */
     static create()
@@ -23,6 +24,7 @@ export class Matrix3
 
     /**
      * Ours: copies a matrix3.
+     * @meta.cjs
      * @param {matrix3} out
      * @param {ArrayLike<number>} a
      * @returns {matrix3} out
@@ -35,6 +37,7 @@ export class Matrix3
 
     /**
      * Ours: a new matrix3 holding a copy, as gl-matrix's `mat3.clone` makes it.
+     * @meta.cjs
      * @param {ArrayLike<number>} a
      * @returns {matrix3}
      */

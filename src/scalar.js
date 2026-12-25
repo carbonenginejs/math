@@ -336,6 +336,7 @@ const DWORD_BITS = new Uint32Array(1), DWORD_FLOAT = new Float32Array(DWORD_BITS
 /**
  * Ours: the float whose bits an unsigned 32-bit integer holds, as Carbon keeps float render states and annotation
  * payloads in DWORDs and reads them back by reinterpreting the bits, not converting the value.
+ * @meta.cjs
  * @param {number} value Unsigned 32-bit integer holding float bits.
  * @returns {number} The float.
  */
@@ -347,6 +348,7 @@ export function dwordToFloat(value)
 
 /**
  * Ours: degrees to radians, for the Degrees forms beside Carbon's radian functions. Carbon takes radians only.
+ * @meta.cjs
  * @param {number} degrees
  * @returns {number} radians
  */
@@ -357,6 +359,7 @@ export function degreesToRadians(degrees)
 
 /**
  * Ours: radians to degrees, for the Degrees forms beside Carbon's radian functions. Carbon takes radians only.
+ * @meta.cjs
  * @param {number} radians
  * @returns {number} degrees
  */

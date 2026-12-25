@@ -26,6 +26,7 @@ export class Ray
      * Takes a Ray from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
      * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
      * `unalloc`.
+     * @meta.cjs
      * @returns {Float32Array} The ray, 6 floats.
      */
     static alloc()
@@ -35,6 +36,7 @@ export class Ray
 
     /**
      * Hands a Ray from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array} a The ray; the caller no longer uses it.
      * @returns {void}
      */
@@ -85,6 +87,7 @@ export class Ray
 
     /**
      * Copies a ray
+     * @meta.cjs
      * @param {ray} out
      * @param {ray} r
      * @returns {ray}

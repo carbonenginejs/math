@@ -31,6 +31,7 @@ let initialized;
  * Float32 selection is unavailable until the complete native-math backend is verified;
  * failure leaves initialization untouched and never substitutes double arithmetic.
  * All value APIs retain their documented Float32Array/Uint16Array storage contracts.
+ * @meta.cjs
  * @param {{precision?: "double"|"float32"}} [options={}] Initialization options.
  * @returns {object} API holding the classes directly, unwrapped.
  * @throws {TypeError} For malformed options or an unknown precision.

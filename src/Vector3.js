@@ -28,6 +28,7 @@ export class Vector3
      * Takes a Vector3 from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
      * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
      * `unalloc`.
+     * @meta.cjs
      * @returns {Float32Array} The vector, 3 floats.
      */
     static alloc()
@@ -37,6 +38,7 @@ export class Vector3
 
     /**
      * Hands a Vector3 from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array} a The vector; the caller no longer uses it.
      * @returns {void}
      */
@@ -47,6 +49,7 @@ export class Vector3
 
     /**
      * Hands several Vector3s from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array[]} vectors The vectors; the caller no longer uses them.
      * @returns {void}
      */
@@ -75,6 +78,7 @@ export class Vector3
     } // Vector3_inline.h:91
     /**
      * Clones a vector3: a new one holding its values, as Carbon copies the value type.
+     * @meta.cjs
      * @param {vector3} a
      * @returns {vector3}
      */
@@ -85,6 +89,7 @@ export class Vector3
 
     /**
      * Ours: gl-matrix's `vec3.set`, for consumers: sets a vector3 from values.
+     * @meta.cjs
      * @param {vector3} out
      * @param {number} x
      * @param {number} y

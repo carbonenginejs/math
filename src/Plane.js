@@ -23,6 +23,7 @@ export class Plane
      * Takes a Plane from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
      * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
      * `unalloc`.
+     * @meta.cjs
      * @returns {Float32Array} The plane, 4 floats.
      */
     static alloc()
@@ -32,6 +33,7 @@ export class Plane
 
     /**
      * Hands a Plane from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array} a The plane; the caller no longer uses it.
      * @returns {void}
      */

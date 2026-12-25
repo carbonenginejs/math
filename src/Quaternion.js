@@ -36,6 +36,7 @@ export class Quaternion
      * Takes a Quaternion from the pool, or makes one when none waits. Ours, not Carbon's: plumbing for temporaries,
      * which Carbon keeps on the stack as value types. Its contents are whatever it last held; hand it back with
      * `unalloc`.
+     * @meta.cjs
      * @returns {Float32Array} The quaternion, 4 floats.
      */
     static alloc()
@@ -45,6 +46,7 @@ export class Quaternion
 
     /**
      * Hands a Quaternion from `alloc` back to the pool. Ours, not Carbon's: plumbing for temporaries.
+     * @meta.cjs
      * @param {Float32Array} a The quaternion; the caller no longer uses it.
      * @returns {void}
      */

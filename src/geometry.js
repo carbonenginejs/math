@@ -31,6 +31,7 @@ function validateIndices(indices, vertexCount)
 /**
  * Ours: a triangle's unit face normal, into `out`. A triangle with no area leaves the unnormalized zero.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} out Receiving xyz vector.
  * @param {ArrayLike<number>} a First xyz vertex.
  * @param {ArrayLike<number>} b Second xyz vertex.
@@ -66,6 +67,7 @@ export function triangleNormal(out, a, b, c)
 /**
  * Ours: twice a triangle's area, the length of its edges' cross product.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} a First xyz vertex.
  * @param {ArrayLike<number>} b Second xyz vertex.
  * @param {ArrayLike<number>} c Third xyz vertex.
@@ -92,6 +94,7 @@ export function triangleArea2(a, b, c)
 /**
  * Ours: whether a triangle has no useful area.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} a First xyz vertex.
  * @param {ArrayLike<number>} b Second xyz vertex.
  * @param {ArrayLike<number>} c Third xyz vertex.
@@ -106,6 +109,7 @@ export function isDegenerateTriangle(a, b, c, epsilon = 1e-12)
 /**
  * Ours: the axis-aligned bounds of flat xyz positions; zero bounds for none.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} positions Flat xyz positions.
  * @returns {{minBounds: number[], maxBounds: number[]}} Bounds.
  */
@@ -138,6 +142,7 @@ export function computeBoundsFromPositions(positions)
 /**
  * Ours: the axis-aligned bounds of `{ vertices: [[x,y,z], ...] }` triangles; zero bounds for none.
  *
+ * @meta.cjs
  * @param {Array<{vertices: Array<ArrayLike<number>>}>} triangles Triangle records.
  * @returns {{minBounds: number[], maxBounds: number[]}} Bounds.
  */
@@ -180,6 +185,7 @@ export function computeBoundsFromTriangles(triangles)
  * Ours: area-weighted vertex normals from positions and triangle indices. Each face normal is the unnormalized cross
  * product of its edges, worked in doubles; only the summed normal is stored as float32.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} positions Flat xyz positions.
  * @param {ArrayLike<number>} indices Flat triangle indices.
  * @returns {Float32Array} Flat xyz normals.
@@ -240,6 +246,7 @@ export function generateNormals(positions, indices)
 /**
  * Ours: per-vertex tangents from positions, normals, UVs and indices, with each vertex's UV handedness.
  *
+ * @meta.cjs
  * @see Lengyel 2001, Computing Tangent Space Basis Vectors for an Arbitrary Mesh (REFERENCES.md)
  * @param {ArrayLike<number>} positions Flat xyz positions.
  * @param {ArrayLike<number>} normals Flat xyz normals.
@@ -357,6 +364,7 @@ export function generateTangents(positions, normals, uvs, indices)
 /**
  * Ours: a whole tangent frame, its binormals keeping each vertex's UV handedness.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} positions Flat xyz positions.
  * @param {ArrayLike<number>} normals Flat xyz normals.
  * @param {ArrayLike<number>} uvs Flat uv coordinates.
@@ -378,6 +386,7 @@ export function generateTangentFrames(positions, normals, uvs, indices, options 
 /**
  * Ours: binormals as the normalized `normal x tangent`, signed by the convention and each vertex's handedness.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} normals Flat xyz normals.
  * @param {ArrayLike<number>} tangents Flat xyz tangents.
  * @param {object} [options] Generation options.

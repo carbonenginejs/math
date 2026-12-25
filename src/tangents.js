@@ -225,6 +225,7 @@ export const NULL_TANGENT_UNORM = [ 0, 1, 0, 1 ];
 /**
  * Ours: whether a packed tangent payload is the null-frame sentinel.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} u Four UNorm values.
  * @returns {boolean} Whether the payload marks a missing authored frame.
  */
@@ -271,6 +272,7 @@ function decodeFrameInto(u0, u1, u2, u3, outT, outB, outN)
 /**
  * Ours: decodes a packed tangent frame.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} u Four UNorm values in `[0, 1]`.
  * @returns {{T: number[], B: number[], N: number[], null: boolean}} The basis, and whether it is the null frame.
  */
@@ -286,6 +288,7 @@ export function decodeFrame(u)
  * tangent's, and this nudges a zero polar angle by 1e-6 so its handedness survives, which Carbon does not. Both decode
  * to the same frame; the bytes differ.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} T Unit tangent.
  * @param {ArrayLike<number>} B Unit binormal.
  * @param {ArrayLike<number>} [N] Unit normal; only its handedness is used.
@@ -332,6 +335,7 @@ function vertexCount(mesh, count)
 /**
  * Ours: whether a shared mesh's tangent frames are packed: four components a vertex, with no normal or binormal.
  *
+ * @meta.cjs
  * @param {object} mesh Shared mesh.
  * @param {number} [count] Vertex count when the payload has no position channel.
  * @returns {boolean} Whether the mesh has packed tangent frames.
@@ -352,6 +356,7 @@ export function isPacked(mesh, count)
 /**
  * Ours: unpacks a shared mesh's packed tangent frames in place, into normal, tangent and binormal channels.
  *
+ * @meta.cjs
  * @param {object} mesh Shared mesh to change.
  * @param {number} [count] Vertex count when the payload has no position channel.
  * @returns {boolean} Whether it was packed and is now unpacked.
@@ -425,6 +430,7 @@ function lengthOf(v)
 /**
  * Ours: packs explicit tangent frames into four-component tangent data, a frame too short to pack as the null frame.
  *
+ * @meta.cjs
  * @param {ArrayLike<number>} normals Flat xyz normals.
  * @param {ArrayLike<number>} tangents Flat xyz tangents.
  * @param {ArrayLike<number>} binormals Flat xyz binormals.
