@@ -683,3 +683,40 @@ test("Vector3.barycentric: u and v are geometry.intersectTri's", () =>
     assert.equal(Vector3.barycentric(b, a, b, c, 0.25, 0.5), b);
     assert.deepEqual(Array.from(b), [ 1, 4, 5 ]);
 });
+
+test("getDirectionFit is GetDirectionFit: the negated dot on a square-root curve from 0 to 1", () =>
+{
+    const x = Vector3.fromValues(1, 0, 0);
+    assert.equal(Vector3.getDirectionFit(x, Vector3.fromValues(-1, 0, 0)), 1);
+    assert.equal(Vector3.getDirectionFit(x, x), 0);
+    assert.equal(Vector3.getDirectionFit(x, Vector3.fromValues(0, 1, 0)), 0.5);
+    assert.equal(Vector3.getDirectionFit(x, Vector3.fromValues(-0.25, 0, 0)), 0.75);
+    assert.equal(Vector3.getDirectionFit(x, Vector3.fromValues(0.25, 0, 0)), 0.25);
+    const a = Vector3.fromValues(0.6, 0, 0.8), b = Vector3.fromValues(0, -0.6, -0.8);
+    assert.equal(Vector3.getDirectionFit(a, b), Vector3.getDirectionFit(b, a));
+    const d = -Vector3.dot(a, b);
+    assert.equal(Vector3.getDirectionFit(a, b), f32(f32(f32(Math.sqrt(d)) + 1) * 0.5));
+    assert.equal(Vector3.getDirectionFit(x, Vector3.fromValues(-4, 0, 0)), 1.5);
+    assert.equal(Vector3.getDirectionFit(x, Vector3.fromValues(0, 0, 0)), 0.5);
+});
+
+test("getDistanceFit is GetDistanceFit: 1 at minDist, 0.5 at the middle, 0 at minDist + fitScale", () =>
+{
+    assert.equal(Vector3.getDistanceFit(2, 8, Vector3.fromValues(2, 0, 0)), 1);
+    assert.equal(Vector3.getDistanceFit(2, 8, Vector3.fromValues(0, 6, 0)), 0.5);
+    assert.equal(Vector3.getDistanceFit(2, 8, Vector3.fromValues(0, 0, -10)), 0);
+    assert.equal(Vector3.getDistanceFit(2, 8, Vector3.fromValues(4, 0, 0)), f32(f32(f32(Math.sqrt(0.5)) + 1) * 0.5));
+    assert.equal(Vector3.getDistanceFit(2, 8, Vector3.fromValues(8, 0, 0)), f32(f32(1 - f32(Math.sqrt(0.5))) * 0.5));
+    assert.equal(Vector3.getDistanceFit(0, 10, Vector3.fromValues(3, 4, 0)), 0.5);
+    assert.ok(Vector3.getDistanceFit(2, 8, Vector3.fromValues(18, 0, 0)) < 0);
+    assert.ok(Vector3.getDistanceFit(2, 8, Vector3.fromValues(1, 0, 0)) > 1);
+    const v = Vector3.fromValues(3, 4, 0);
+    Vector3.getDistanceFit(0, 10, v);
+    assert.deepEqual(Array.from(v), [3, 4, 0]);
+});
+
+test("getDistanceFit scores a zero fitScale as a full fit, fixing CE-423", () =>
+{
+    assert.equal(Vector3.getDistanceFit(5, 0, Vector3.fromValues(5, 0, 0)), 1);
+    assert.equal(Vector3.getDistanceFit(0, 0, Vector3.fromValues(0, 0, 0)), 1);
+});

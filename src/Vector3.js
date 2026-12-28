@@ -910,6 +910,48 @@ export class Vector3
     }
 
     /**
+     * Carbon: GetDirectionFit (trinity/trinity/Eve/SpaceObject/EveSpaceObject2.cpp:2689-2697)
+     * Scores how directly two directions oppose each other: the negated dot product on a square-root curve, 1 for
+     * opposed unit vectors, 0.5 for perpendicular ones and 0 for the same direction. A file-local function there;
+     * on Vector3 here. Carbon's `pow( x, 0.5f )` is the square root.
+     * @param {vector3} v0 - the first direction
+     * @param {vector3} v1 - the second direction
+     * @returns {number} The fit, 0 to 1 for unit vectors.
+     */
+    static getDirectionFit(v0, v1)
+    {
+        const d = -Vector3.dot(v0, v1);
+        const root = f32(Math.sqrt(Math.abs(d)));
+        if (d < 0)
+        {
+            return f32(f32(1 - root) * 0.5);
+        }
+        return f32(f32(root + 1) * 0.5);
+    } // EveSpaceObject2.cpp:2689
+
+    /**
+     * Carbon: GetDistanceFit (trinity/trinity/Eve/SpaceObject/EveSpaceObject2.cpp:2672-2687)
+     * Scores a vector's length within a range on a square-root curve: 1 at minDist, 0.5 at the middle and 0 at
+     * minDist + fitScale. A file-local function there; on Vector3 here. Carbon's `pow( x, 0.5f )` is the square
+     * root.
+     * Fix (EveSpaceObject2.cpp:2675; Carbon known defect CE-423): Carbon divides by fitScale, so a zero range gives
+     * 0 / 0 and a NaN fit; ours scores a zero range as a full fit.
+     * @param {number} minDist - the length that scores 1
+     * @param {number} fitScale - the range of lengths, the largest less the smallest
+     * @param {vector3} vec - the vector whose length is scored
+     * @returns {number} The fit, 0 to 1 for a length inside the range.
+     */
+    static getDistanceFit(minDist, fitScale, vec)
+    {
+        const length = Vector3.length(vec);
+        const scale = fitScale > 0 ? f32(1 - f32(f32(length - minDist) / fitScale)) : 1;
+        let val = f32(2 * scale - 1);
+        const root = f32(Math.sqrt(Math.abs(val)));
+        val = val < 0 ? f32(1 - root) : f32(root + 1);
+        return f32(val * 0.5);
+    } // EveSpaceObject2.cpp:2672
+
+    /**
      * The DirectXMath routines Carbon calls directly on a vector, where Carbon's own maths gives a different result:
      * `rotate` is XMVector3Rotate and `lengthEst` is XMVector3LengthEst (see `directXMath.js`).
      * @type {{rotate: typeof vector3Rotate, lengthEst: typeof vector3LengthEst}}
