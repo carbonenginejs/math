@@ -139,13 +139,16 @@ export class Plane
     /**
      * Ours: the plane through a point with a given normal, as DirectXMath's `XMPlaneFromPointNormal`: (a, b, c) is
      * the normal as given, not normalized, and d = -(normal . point), so that `dotCoord` is 0 on the plane, Carbon's
-     * a*x + b*y + c*z + d = 0. Destiny's `Planed` (destiny/src/Plane.cpp:8) stores the other sign, d = point .
-     * normal.
+     * a*x + b*y + c*z + d = 0.
+     * It is also Destiny's `Planed` constructor (destiny/src/Plane.cpp:6-10) with the sign of d flipped: `Planed`
+     * stores d = point . normal, and ours is exactly its negative, the same products summed in the same order.
+     * `intersectSegment` negates it back. It computes in double and rounds only on storage, so a Destiny plane is
+     * built into a Float64Array(4).
      * @meta.cjs
-     * @param {plane} out
-     * @param {Float32Array} point - vec3 on the plane
-     * @param {Float32Array} normal - vec3
-     * @returns {plane} out
+     * @param {ArrayLike<number>} out - the plane; a Float64Array(4) keeps double
+     * @param {ArrayLike<number>} point - vec3 on the plane
+     * @param {ArrayLike<number>} normal - vec3
+     * @returns {ArrayLike<number>} out
      */
     static fromPointNormal(out, point, normal)
     {
@@ -220,6 +223,46 @@ export class Plane
         outPoint[2] = v1[2] - temp * dirZ;
         return true;
     }
+
+    /**
+     * Carbon: IntersectSegmentPlane (destiny/src/Collision.cpp:11-27)
+     * Where the segment from p0 to p1 crosses a plane, in double as Destiny computes it. The time is a fraction of
+     * the segment, 0 at p0 and 1 at p1. A segment parallel to the plane (a dot of exactly 0) misses and writes
+     * nothing. A segment that reaches the plane only outside [0, 1] misses with the time written, as Carbon writes
+     * it, and the point untouched.
+     * Adapted: the plane is ours, a*x + b*y + c*z + d = 0, where Destiny's `Planed` tests normal . x = d; the d
+     * read here is negated, which gives Carbon's time exactly.
+     * @param {ArrayLike<number>} collisionPoint - vec3 receiving the crossing point on a hit; may be p0 or p1
+     * @param {ArrayLike<number>} collisionTime - receives the time at element 0, unless the segment is parallel
+     * @param {ArrayLike<number>} p0 - vec3 segment start
+     * @param {ArrayLike<number>} p1 - vec3 segment end
+     * @param {ArrayLike<number>} plane - the plane, normal not necessarily unit; a Float64Array(4) keeps double
+     * @returns {Boolean} True when the segment crosses the plane.
+     */
+    static intersectSegment(collisionPoint, collisionTime, p0, p1, plane)
+    {
+        const
+            p0x = p0[0], p0y = p0[1], p0z = p0[2],
+            p0p1x = p1[0] - p0x, p0p1y = p1[1] - p0y, p0p1z = p1[2] - p0z,
+            nx = plane[0], ny = plane[1], nz = plane[2];
+
+        const planeNormalDotAB = nx * p0p1x + ny * p0p1y + nz * p0p1z;
+        if (planeNormalDotAB === 0.0)
+        {
+            // The line segment is parallel to the plane
+            return false;
+        }
+        const time = (-plane[3] - (nx * p0x + ny * p0y + nz * p0z)) / planeNormalDotAB;
+        collisionTime[0] = time;
+        if (time >= 0.0 && time <= 1.0)
+        {
+            collisionPoint[0] = p0x + p0p1x * time;
+            collisionPoint[1] = p0y + p0p1y * time;
+            collisionPoint[2] = p0z + p0p1z * time;
+            return true;
+        }
+        return false;
+    } // Collision.cpp:11
 
     /**
      * Normalizes a plane by the length of its (a,b,c) normal  // Plane_inline.h:112

@@ -201,3 +201,102 @@ describe("Plane.fromPointNormal and fromPoints", () =>
         assert.deepEqual(values(Plane.fromPoints(Plane.fromValues(9, 9, 9, 9), [ 1, 2, 3 ], [ 1, 2, 3 ], [ 1, 2, 3 ])), [ 0, 0, 0, 0 ]);
     });
 });
+
+// Destiny's plane (destiny/src/Plane.cpp) and its segment test (destiny/src/Collision.cpp:11-27). The tests named
+// `Suite.Name` are ported from destiny/tests/TestPlane.cpp and destiny/tests/TestCollision.cpp (gtest).
+describe("Plane, Destiny", () =>
+{
+    const d3 = (x, y, z) => new Float64Array([ x, y, z ]);
+    const outputs = () => ({ point: d3(91, 92, 93), time: new Float64Array([ 94 ]) });
+
+    it("Plane.CanCreate", () =>
+    {
+        const point = d3(1.0, 2.0, 3.0), normal = d3(0.0, 1.0, 0.0);
+        const plane = Plane.fromPointNormal(new Float64Array(4), point, normal);
+        // Planed stores d = point . normal; ours is its negative
+        assert.equal(-plane[3], 2.0);
+        assert.deepEqual(Array.from(plane.subarray(0, 3)), [ 0.0, 1.0, 0.0 ]);
+    });
+
+    it("fromPointNormal keeps double in a Float64Array and is exactly the negated Planed d", () =>
+    {
+        const point = [ 1e12 + 0.25, -3.7, 8.1 ], normal = [ 0.3, -0.4, 0.5 ];
+        const plane = Plane.fromPointNormal(new Float64Array(4), point, normal);
+        assert.equal(-plane[3], point[0] * normal[0] + point[1] * normal[1] + point[2] * normal[2]);
+        assert.deepEqual(Array.from(plane.subarray(0, 3)), normal);
+    });
+
+    it("IntersectSegmentPlane.IntersectionExists", () =>
+    {
+        const plane = Plane.fromPointNormal(new Float64Array(4), d3(0.0, 0.0, 0.0), d3(0.0, 1.0, 0.0));
+        const out = outputs();
+        assert.equal(Plane.intersectSegment(out.point, out.time, d3(0.0, 1.0, 0.0), d3(0.0, -1.0, 0.0), plane), true);
+        assert.deepEqual(Array.from(out.point), [ 0.0, 0.0, 0.0 ]);
+        assert.equal(out.time[0], 0.5);
+    });
+
+    it("IntersectSegmentPlane.NoIntersection", () =>
+    {
+        const plane = Plane.fromPointNormal(new Float64Array(4), d3(0.0, 0.0, 0.0), d3(0.0, 1.0, 0.0));
+        const out = outputs();
+        assert.equal(Plane.intersectSegment(out.point, out.time, d3(0.0, 3.0, 0.0), d3(0.0, 2.0, 0.0), plane), false);
+        // the segment stops short: Carbon has written the time by then, and no point
+        assert.equal(out.time[0], 3);
+        assert.deepEqual(Array.from(out.point), [ 91, 92, 93 ]);
+    });
+
+    it("IntersectSegmentPlane.ParallelLineSegment", () =>
+    {
+        const plane = Plane.fromPointNormal(new Float64Array(4), d3(0.0, 0.0, 0.0), d3(0.0, 0.0, 1.0));
+        const out = outputs();
+        assert.equal(Plane.intersectSegment(out.point, out.time, d3(0.0, 1.0, 0.0), d3(0.0, -1.0, 0.0), plane), false);
+        // a parallel segment writes nothing, even one lying in the plane
+        assert.equal(out.time[0], 94);
+        assert.deepEqual(Array.from(out.point), [ 91, 92, 93 ]);
+    });
+
+    it("intersectSegment: the ends count, a segment pointing away gives a negative time, a point is parallel", () =>
+    {
+        const plane = Plane.fromPointNormal(new Float64Array(4), [ 0, 2, 0 ], [ 0, 1, 0 ]);
+        const out = outputs();
+        assert.equal(Plane.intersectSegment(out.point, out.time, [ 1, 2, 3 ], [ 1, 5, 3 ], plane), true);
+        assert.equal(out.time[0], 0);
+        assert.deepEqual(Array.from(out.point), [ 1, 2, 3 ]);
+        assert.equal(Plane.intersectSegment(out.point, out.time, [ 1, 5, 3 ], [ 4, 2, 3 ], plane), true);
+        assert.equal(out.time[0], 1);
+        assert.deepEqual(Array.from(out.point), [ 4, 2, 3 ]);
+        assert.equal(Plane.intersectSegment(out.point, out.time, [ 1, 3, 3 ], [ 1, 5, 3 ], plane), false);
+        assert.equal(out.time[0], -0.5);
+        assert.deepEqual(Array.from(out.point), [ 4, 2, 3 ]);
+        assert.equal(Plane.intersectSegment(out.point, out.time, [ 1, 2, 3 ], [ 1, 2, 3 ], plane), false);
+        assert.equal(out.time[0], -0.5);
+    });
+
+    it("intersectSegment: the time is Carbon's (d - n . p0) / n . (p1 - p0) exactly, normal not unit, signed zero kept", () =>
+    {
+        const point = [ 1e12 + 0.25, -3.7, 8.1 ], normal = [ 0.3, -0.4, 0.5 ];
+        const p0 = [ 1e12 - 4, 2.2, -1.5 ], p1 = [ 1e12 + 9, -6.1, 12.4 ];
+        const plane = Plane.fromPointNormal(new Float64Array(4), point, normal);
+        const d = point[0] * normal[0] + point[1] * normal[1] + point[2] * normal[2];
+        const ab = [ p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2] ];
+        const time = (d - (normal[0] * p0[0] + normal[1] * p0[1] + normal[2] * p0[2])) /
+            (normal[0] * ab[0] + normal[1] * ab[1] + normal[2] * ab[2]);
+        const out = outputs();
+        assert.equal(Plane.intersectSegment(out.point, out.time, p0, p1, plane), true);
+        assert.equal(out.time[0], time);
+        assert.deepEqual(Array.from(out.point), [ p0[0] + ab[0] * time, p0[1] + ab[1] * time, p0[2] + ab[2] * time ]);
+
+        // d = 0 and n . p0 = 0: Carbon's time is +0, where -dotCoord / n . ab would give -0
+        const origin = Plane.fromPointNormal(new Float64Array(4), [ 0, 0, 0 ], [ 0, 1, 0 ]);
+        assert.equal(Plane.intersectSegment(out.point, out.time, [ 0, 0, 0 ], [ 0, 1, 0 ], origin), true);
+        assert.ok(Object.is(out.time[0], 0));
+    });
+
+    it("intersectSegment: the point may be written over an end of the segment", () =>
+    {
+        const plane = Plane.fromPointNormal(new Float64Array(4), [ 0, 0, 0 ], [ 0, 1, 0 ]);
+        const p0 = d3(2, 1, 0), time = new Float64Array(1);
+        assert.equal(Plane.intersectSegment(p0, time, p0, [ 4, -1, 0 ], plane), true);
+        assert.deepEqual(Array.from(p0), [ 3, 0, 0 ]);
+    });
+});
