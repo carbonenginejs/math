@@ -1,7 +1,7 @@
 import { Vector3 } from "./Vector3.js";
 import { XM_PI, quaternionRotationMatrix } from "./directXMath.js";
 import { allocView, freeView } from "./pool.js";
-import { degreesToRadians, radiansToDegrees } from "./scalar.js";
+import { degreesToRadians, lcgRandom01, radiansToDegrees } from "./scalar.js";
 
 /**
  * Carbon Quaternion, ported literally from math
@@ -1215,6 +1215,59 @@ export class Quaternion
         Quaternion.slerp(quat_0, a, d, t);
         Quaternion.slerp(quat_1, b, c, t);
         return Quaternion.slerp(out, quat_0, quat_1, 2 * t * (1 - t));
+    }
+
+    /**
+     * Ours: gl-matrix's `quat.random`, for consumers: a unit quaternion uniform over all rotations, by Shoemake's
+     * method. It draws three numbers from `scalar.lcgRandom01`, so `scalar.lcgSeed` seeds it.
+     * @meta.cjs
+     * @param {quaternion} out
+     * @returns {quaternion} out
+     * @see Shoemake 1992, Uniform Random Rotations
+     */
+    static random(out)
+    {
+        const u1 = lcgRandom01();
+        const u2 = lcgRandom01();
+        const u3 = lcgRandom01();
+        const sqrt1MinusU1 = Math.sqrt(1.0 - u1);
+        const sqrtU1 = Math.sqrt(u1);
+        out[0] = sqrt1MinusU1 * Math.sin(2.0 * Math.PI * u2);
+        out[1] = sqrt1MinusU1 * Math.cos(2.0 * Math.PI * u2);
+        out[2] = sqrtU1 * Math.sin(2.0 * Math.PI * u3);
+        out[3] = sqrtU1 * Math.cos(2.0 * Math.PI * u3);
+        return out;
+    }
+
+    /**
+     * Ours: the normalized linear interpolation of two quaternions, a cheaper stand-in for `slerp` that follows the
+     * same arc at a speed that is not constant.
+     * Modelled on: Slerp (math/include/Quaternion_inline.h:244-265), whose near-parallel branch is this lerp: when
+     * the dot product is negative b is negated, so the shorter arc is taken as `slerp` takes it. Opposite
+     * quaternions (a and -a are the same rotation) therefore give a, not a zero length.
+     * @meta.cjs
+     * @param {quaternion} out - may alias a or b
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @param {number} t Interpolation amount, 0 at a and 1 at b.
+     * @returns {quaternion} out Unit length.
+     */
+    static nlerp(out, a, b, t)
+    {
+        const ax = a[0], ay = a[1], az = a[2], aw = a[3];
+        const bx = b[0], by = b[1], bz = b[2], bw = b[3];
+        const u = ax * bx + ay * by + az * bz + aw * bw < 0.0 ? -t : t;
+        const temp = 1.0 - t;
+        const x = temp * ax + u * bx;
+        const y = temp * ay + u * by;
+        const z = temp * az + u * bz;
+        const w = temp * aw + u * bw;
+        const l = 1.0 / Math.sqrt(x * x + y * y + z * z + w * w);
+        out[0] = x * l;
+        out[1] = y * l;
+        out[2] = z * l;
+        out[3] = w * l;
+        return out;
     }
 }
 

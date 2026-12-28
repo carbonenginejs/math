@@ -1,6 +1,6 @@
 ﻿import { describe, test } from "node:test";
 import assert from "node:assert";
-import { Matrix, Matrix3, Quaternion } from "../src/index.js";
+import { Matrix, Matrix3, Quaternion, scalar } from "../src/index.js";
 
 // gtest EXPECT_FLOAT_EQ equivalent: 1e-6 relative tolerance
 function closeTo(actual, expected, message)
@@ -502,5 +502,89 @@ describe("Quaternion: gl-matrix's operations in Carbon's order", () =>
         assert.deepStrictEqual(Quaternion.sqlerp(new Float32Array(4), a, b, c, d, 0.3), expected);
         const out = unit();
         assert.deepStrictEqual(Quaternion.sqlerp(out, out, b, c, d, 0.3), expected);
+    });
+});
+
+describe("Quaternion.random and nlerp", () =>
+{
+    test("random: gl-matrix's quat.random over scalar.lcgRandom01", () =>
+    {
+        scalar.lcgSeed(1234);
+        const first = Quaternion.random(Quaternion.create());
+        // Shoemake's method by hand, from three draws
+        scalar.lcgSeed(1234);
+        const u1 = scalar.lcgRandom01(), u2 = scalar.lcgRandom01(), u3 = scalar.lcgRandom01();
+        const a = Math.sqrt(1 - u1), b = Math.sqrt(u1);
+        assert.deepStrictEqual(first, new Float32Array([
+            a * Math.sin(2 * Math.PI * u2), a * Math.cos(2 * Math.PI * u2),
+            b * Math.sin(2 * Math.PI * u3), b * Math.cos(2 * Math.PI * u3)
+        ]));
+
+        const out = Quaternion.create();
+        const sum = [ 0, 0, 0, 0 ], sumSq = [ 0, 0, 0, 0 ];
+        const count = 6000;
+        for (let i = 0; i < count; i++)
+        {
+            assert.strictEqual(Quaternion.random(out), out);
+            closeTo(Quaternion.length(out), 1);
+            for (let j = 0; j < 4; j++)
+            {
+                sum[j] += out[j];
+                sumSq[j] += out[j] * out[j];
+            }
+        }
+        // uniform over the unit quaternions: the mean is 0 and each component's square averages 1 / 4
+        for (let j = 0; j < 4; j++)
+        {
+            assert.ok(Math.abs(sum[j] / count) < 0.05, `mean ${j}`);
+            assert.ok(Math.abs(sumSq[j] / count - 0.25) < 0.03, `mean square ${j}`);
+        }
+    });
+
+    test("nlerp: the ends, unit length, and slerp's arc", () =>
+    {
+        const a = Quaternion.setAxisAngle(Quaternion.create(), [ 0, 1, 0 ], 0.4);
+        const b = Quaternion.setAxisAngle(Quaternion.create(), [ 1, 0, 0 ], 1.1);
+        const out = Quaternion.create();
+        assert.strictEqual(Quaternion.nlerp(out, a, b, 0), out);
+        for (let i = 0; i < 4; i++) closeTo(out[i], a[i]);
+        Quaternion.nlerp(out, a, b, 1);
+        for (let i = 0; i < 4; i++) closeTo(out[i], b[i]);
+
+        // halfway it is slerp's halfway; elsewhere it stays on the same arc at unit length
+        const half = Quaternion.slerp(Quaternion.create(), a, b, 0.5);
+        Quaternion.nlerp(out, a, b, 0.5);
+        for (let i = 0; i < 4; i++) closeTo(out[i], half[i]);
+        Quaternion.nlerp(out, a, b, 0.3);
+        closeTo(Quaternion.length(out), 1);
+        const near = Quaternion.slerp(Quaternion.create(), a, b, 0.3);
+        assert.ok(Quaternion.dot(out, near) > 0.999);
+    });
+
+    test("nlerp takes the shorter arc, as slerp does", () =>
+    {
+        const a = Quaternion.setAxisAngle(Quaternion.create(), [ 0, 1, 0 ], 0.4);
+        const b = Quaternion.setAxisAngle(Quaternion.create(), [ 1, 0, 0 ], 1.1);
+        const negated = Quaternion.negate(Quaternion.create(), b);
+        assert.ok(Quaternion.dot(a, negated) < 0);
+        const expected = Quaternion.nlerp(Quaternion.create(), a, b, 0.3);
+        const out = Quaternion.nlerp(Quaternion.create(), a, negated, 0.3);
+        for (let i = 0; i < 4; i++) closeTo(out[i], expected[i]);
+
+        // a and -a are the same rotation: the result is a, not a zero length
+        const opposite = Quaternion.negate(Quaternion.create(), a);
+        Quaternion.nlerp(out, a, opposite, 0.5);
+        for (let i = 0; i < 4; i++) closeTo(out[i], a[i]);
+    });
+
+    test("nlerp may write over either input", () =>
+    {
+        const a = Quaternion.setAxisAngle(Quaternion.create(), [ 0, 1, 0 ], 0.4);
+        const b = Quaternion.setAxisAngle(Quaternion.create(), [ 1, 0, 0 ], 1.1);
+        const expected = Quaternion.nlerp(Quaternion.create(), a, b, 0.3);
+        const overA = Quaternion.clone(a);
+        assert.deepStrictEqual(Quaternion.nlerp(overA, overA, b, 0.3), expected);
+        const overB = Quaternion.clone(b);
+        assert.deepStrictEqual(Quaternion.nlerp(overB, a, overB, 0.3), expected);
     });
 });
