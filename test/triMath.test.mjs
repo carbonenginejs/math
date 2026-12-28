@@ -2,6 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert";
 import { Matrix, Quaternion, Vector3 } from "../src/index.js";
 import { Matrix4d, Ray, scalar } from "../src/index.js";
+import { random } from "../src/random.js";
 
 // Carbon has no TriMath tests, so these check identities the functions must satisfy.
 
@@ -253,5 +254,149 @@ describe("triMath overload routers", () =>
 
     test("routers throw where no Carbon overload matches", () =>
     {
+    });
+});
+
+describe("scalar: the CRT integer stream, the particle generator and the standard distributions", () =>
+{
+    test("crtRand is the MSVC CRT rand(), the stream crtRandom01 draws from", () =>
+    {
+        scalar.crtSeed(1);
+        assert.strictEqual(scalar.crtRand(), 41);
+        assert.strictEqual(scalar.crtRand(), 18467);
+        assert.strictEqual(scalar.crtRandom01(), Math.fround(6334 / 32767));
+    });
+
+    test("particleRandCheap seeds once from rand(), then steps 16807 * seed mod (2^31 - 1)", () =>
+    {
+        // The values are captured from the implementation this replaces, for the same CRT state.
+        scalar.crtSeed(777);
+        const crt = [];
+        for (let i = 0; i < 6; i++) crt.push(scalar.crtRand());
+        assert.deepStrictEqual(crt, [ 2575, 3391, 8067, 21871, 27887, 15442 ]);
+
+        // The first call takes its seed from the CRT stream; later calls leave that stream alone.
+        const cheap = [];
+        for (let i = 0; i < 6; i++) cheap.push(scalar.particleRandCheap());
+        assert.deepStrictEqual(cheap, [ 32067756, 2091863342, 1492403957, 224308339, 1116453088, 1662426177 ]);
+
+        // Each step is the minimal-standard generator's, checked here in BigInt.
+        for (let i = 1; i < cheap.length; i++)
+        {
+            assert.strictEqual(cheap[i], Number(BigInt(cheap[i - 1]) * 16807n % 2147483647n));
+        }
+
+        const floats = [];
+        for (let i = 0; i < 4; i++) floats.push(scalar.particleRandFloat());
+        assert.deepStrictEqual(floats, [ 0.7611277103424072, 0.2738797962665558, 0.09754233807325363, 0.3940454423427582 ]);
+        // RandFloat is float( r ) / float( 0x7FFFFFFF ).
+        const next = Number(BigInt(1662426177) * 16807n ** 5n % 2147483647n);
+        assert.strictEqual(scalar.particleRandFloat(), Math.fround(Math.fround(next) / Math.fround(0x7fffffff)));
+    });
+
+    test("uniformInt gives the captured values, and its word arithmetic matches BigInt", () =>
+    {
+        // The reference: the high word of draw * range, redrawing while the low word is under (2^32 - range) % range.
+        const reference = (engine, min, max) =>
+        {
+            const range = BigInt((max - min + 1) >>> 0);
+            if (range === 0n) return (engine() + min) | 0;
+            let product = BigInt(engine()) * range;
+            const threshold = (0x100000000n - range) % range;
+            while ((product & 0xffffffffn) < threshold) product = BigInt(engine()) * range;
+            return (Number(product >> 32n) + min) | 0;
+        };
+
+        const engine = random.mt19937(42);
+        const draw = (count, min, max) => Array.from({ length: count }, () => scalar.uniformInt(engine, min, max));
+        assert.deepStrictEqual(draw(12, 0, 6), [ 2, 5, 6, 1, 5, 5, 4, 4, 1, 3, 1, 0 ]);
+        assert.deepStrictEqual(draw(6, -5, 5), [ -5, 0, 4, -2, 1, -4 ]);
+        assert.deepStrictEqual(draw(6, 3, 1500000000), [ 976332711, 84617367, 1454864771, 1082998158, 1248663955, 1407829072 ]);
+        assert.deepStrictEqual(draw(3, -2147483648, 2147483647), [ -1235494107, -2144138879, -1366551361 ]);
+
+        const bounds = [ [ 0, 0 ], [ 0, 1 ], [ -5, 5 ], [ 0, 99999 ], [ 0, 2147483647 ], [ -2147483648, 0 ], [ 3, 1500000000 ], [ -2000000000, 2000000000 ] ];
+        for (let b = 0; b < bounds.length; b++)
+        {
+            const min = bounds[b][0], max = bounds[b][1];
+            const ours = random.mt19937(b + 7), theirs = random.mt19937(b + 7);
+            for (let i = 0; i < 2000; i++)
+            {
+                const value = scalar.uniformInt(ours, min, max);
+                assert.strictEqual(value, reference(theirs, min, max));
+                assert.ok(value >= min && value <= max);
+            }
+            // The same number of draws was taken, rejected ones included.
+            assert.strictEqual(ours(), theirs());
+        }
+
+        // A wide range rejects some draws: 1000 values from this engine take 1392 draws.
+        const counted = random.mt19937(7);
+        let draws = 0;
+        const counting = () => { draws++; return counted(); };
+        for (let i = 0; i < 1000; i++) scalar.uniformInt(counting, 3, 1500000000);
+        assert.strictEqual(draws, 1392);
+    });
+
+    test("uniformRealFloat is the top 24 bits of a draw times 2^-24, scaled in float", () =>
+    {
+        const engine = random.mt19937(42);
+        // The expectation is the formula on a second engine's draws from the same seed.
+        const same = random.mt19937(42);
+        const f = Math.fround;
+        for (let i = 0; i < 100; i++)
+        {
+            const canonical = f((same() >>> 8) * 2 ** -24);
+            const expected = f(f(canonical * f(f(0.8) - f(0.2))) + f(0.2));
+            const value = scalar.uniformRealFloat(engine, 0.2, 0.8);
+            assert.strictEqual(value, expected);
+            assert.ok(value >= f(0.2) && value <= f(0.8));
+        }
+        // An all-zero draw gives min; an all-ones draw gives just under max.
+        assert.strictEqual(scalar.uniformRealFloat(() => 0, 0.2, 0.8), f(0.2));
+        assert.ok(scalar.uniformRealFloat(() => 0xffffffff, 0, 1) < 1);
+    });
+});
+
+describe("scalar: smoothStep and the sRGB pair", () =>
+{
+    test("smoothStep is 0 and 1 outside the edges and the cubic between", () =>
+    {
+        assert.strictEqual(scalar.smoothStep(-1, 0, 1), 0);
+        assert.strictEqual(scalar.smoothStep(0, 0, 1), 0);
+        assert.strictEqual(scalar.smoothStep(1, 0, 1), 1);
+        assert.strictEqual(scalar.smoothStep(9, 0, 1), 1);
+        assert.strictEqual(scalar.smoothStep(0.5, 0, 1), 0.5);
+        assert.strictEqual(scalar.smoothStep(2.5, 2, 4), 0.15625);
+        // The inline form it replaces: t * t * (3 - 2 * t) on a clamped t.
+        const t = Math.min(1, Math.max(0, (7.3 - 5) / (9 - 5)));
+        assert.strictEqual(scalar.smoothStep(7.3, 5, 9), t * t * (3 - 2 * t));
+    });
+
+    test("linearFromSRGB is InvertLinearValue in float steps", () =>
+    {
+        const f = Math.fround;
+        assert.strictEqual(scalar.linearFromSRGB(0), 0);
+        assert.strictEqual(scalar.linearFromSRGB(1), 1);
+        // Below 0.04045f it is x / 12.92f.
+        assert.strictEqual(scalar.linearFromSRGB(0.02), f(f(0.02) / f(12.92)));
+        assert.strictEqual(scalar.linearFromSRGB(0.5), f(Math.pow(f(f(f(0.5) + f(0.055)) / f(1.055)), f(2.4))));
+        closeTo(scalar.linearFromSRGB(0.5), 0.2140411404715882, 1e-6);
+        // Not Carbon's general 2.2 curve.
+        assert.notStrictEqual(scalar.linearFromSRGB(0.5), scalar.gammaToLinear(0.5));
+    });
+
+    test("srgbFromLinear is its inverse: a round trip returns the value", () =>
+    {
+        const f = Math.fround;
+        assert.strictEqual(scalar.srgbFromLinear(0), 0);
+        closeTo(scalar.srgbFromLinear(1), 1, 1e-6);
+        assert.strictEqual(scalar.srgbFromLinear(0.001), f(f(0.001) * f(12.92)));
+        closeTo(scalar.srgbFromLinear(0.5), 0.7353569830524495, 1e-6);
+        for (let i = 0; i <= 100; i++)
+        {
+            const x = i / 100;
+            closeTo(scalar.srgbFromLinear(scalar.linearFromSRGB(x)), x, 2e-6, "srgb round trip");
+            closeTo(scalar.linearFromSRGB(scalar.srgbFromLinear(x)), x, 2e-6, "linear round trip");
+        }
     });
 });

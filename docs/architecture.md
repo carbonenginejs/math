@@ -20,7 +20,7 @@ that needs it. It imports nothing but its own modules.
 | `Matrix4d`, `TriPerlinNoise` | `trinity/include/TriMath.h` | the double-precision matrix functions; one-dimensional Perlin noise |
 | `Vector3d` | `destiny/src/Vector3d.h` | Destiny's double-precision vector, a `Float64Array` |
 | `Float4x3` | `trinity/Utilities/MatrixUtils.h` | the 3x4 bone matrix |
-| `scalar` | `trinity/include/TriMath.h`, `trinity/TriUtil.h` | maths on plain numbers: TriMath's typeless functions and constants, the gamma conversions, and ours: the degree conversions and `dwordToFloat` |
+| `scalar` | `trinity/include/TriMath.h`, `trinity/TriUtil.h` | maths on plain numbers: TriMath's typeless functions and constants, the gamma conversions, the random functions that return one number (the CRT stream, TriRand, the particle system's generator, and the standard library's `uniformInt` and `uniformRealFloat` over an engine), the per-channel sRGB pair, and ours: the degree conversions, `smoothStep` and `dwordToFloat` |
 | `boundingBox`, `boundingSphere` | `trinity/Utilities` | the bounding helpers |
 | `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`), and ours: the format readers' four-angle frame helpers (`packFrames`, `decodeFrame`, `unpackMesh`) |
 | `geometry` | ours; `trinity/Utilities/GeometryUtils.h` | the format readers' mesh helpers: face normals, generated normals, tangents and binormals, bounds; Carbon's ray and triangle test, `intersectTri` |
@@ -38,7 +38,8 @@ The barrel (`@carbonenginejs/math`) exports every module but `random`, which has
   `Matrix.translateAfter`); one with no single type is in a camelCase namespace (`scalar.clamp`). Each of Carbon's
   overloads has its own name: the form taking the class shape is unsuffixed, and each other form says what it takes,
   `Values` for loose scalars (`Matrix.fromScaling(out, scaling)`, `Matrix.fromScalingValues(out, x, y, z)`).
-  `exactEquals` compares exactly; `equals` takes a tolerance, Carbon's 1e-5 by default. Angles are radians, as
+  `exactEquals` compares exactly; `equals` takes a tolerance, Carbon's 1e-5 by default. The vectors also carry
+  gl-matrix's operations under gl-matrix's names (`scaleAndAdd`, `distance`, `transformMat3`), ours, for consumers. Angles are radians, as
   Carbon's are; each function that takes or returns one has a `Degrees` form beside it, ours
   (`Matrix.fromAxisAngleDegrees`).
 - **Row vectors.** Carbon is row-vector: `v' = v * M`, and compositions read left to right in application order.

@@ -48,13 +48,23 @@ export function crtSeed(seed)
 } // TriMath.cpp:209
 
 /**
+ * The C runtime's `rand()`, which Carbon calls directly: the next integer of the stream `crtSeed` seeds and
+ * `crtRandom01` draws from.
+ * @returns {number} An integer in [0, 32767].
+ */
+export function crtRand()
+{
+    crtRandState = (Math.imul(crtRandState, 214013) + 2531011) >>> 0;
+    return (crtRandState >>> 16) & 0x7fff;
+}
+
+/**
  * Carbon: TriFloatRandom01 (TriMath.cpp:214-217)
  * @returns {number} rand() / RAND_MAX, in [0, 1]
  */
 export function crtRandom01()
 {
-    crtRandState = (Math.imul(crtRandState, 214013) + 2531011) >>> 0;
-    return f32(f32((crtRandState >>> 16) & 0x7fff) / f32(RAND_MAX));
+    return f32(f32(crtRand()) / f32(RAND_MAX));
 } // TriMath.cpp:214
 
 /**
@@ -306,6 +316,99 @@ export function lcgGetSeed()
     return jran;
 } // TriMath.cpp:1006
 
+// ------------------------------------------------------------------------------------
+// The particle system's generator, state globalSeed
+// ------------------------------------------------------------------------------------
+
+/** RandCheap's `static CcpAtomic<uint32_t> globalSeed( rand() )`: null until the first call seeds it from `rand()`. */
+let globalSeed = null;
+
+/**
+ * Carbon: Tr2ParticleSystem::RandCheap (trinity/trinity/Particle/Tr2ParticleSystem.h:145-159)
+ * The minimal-standard generator, 16807 * seed mod (2^31 - 1), by the two-halves method. Its state is seeded once,
+ * on the first call, from the CRT `rand()`.
+ * @returns {number} An unsigned integer below 2^31.
+ */
+export function particleRandCheap()
+{
+    if (globalSeed === null) globalSeed = crtRand();
+    const seed = globalSeed;
+    let lo = Math.imul(16807, seed & 0xffff) >>> 0;
+    const hi = Math.imul(16807, seed >>> 16) >>> 0;
+    lo = (lo + ((hi & 0x7fff) << 16)) >>> 0;
+    lo = (lo + (hi >>> 15)) >>> 0;
+    lo = ((lo & 0x7fffffff) + (lo >>> 31)) >>> 0;
+    globalSeed = lo;
+    return lo;
+} // Tr2ParticleSystem.h:145
+
+/**
+ * Carbon: Tr2ParticleSystem::RandFloat (trinity/trinity/Particle/Tr2ParticleSystem.h:170-174)
+ * @returns {number} A float in [0, 1].
+ */
+export function particleRandFloat()
+{
+    const r = particleRandCheap() & 0x7fffffff;
+    return f32(f32(r) / f32(0x7fffffff));
+} // Tr2ParticleSystem.h:170
+
+// ------------------------------------------------------------------------------------
+// The standard library's distributions over a 32-bit engine such as random.mt19937
+// ------------------------------------------------------------------------------------
+
+/**
+ * `std::uniform_int_distribution<int>( min, max )` over a 32-bit engine, as Carbon draws damage locators
+ * (trinity/trinity/Eve/SpaceObject/Attachments/EveDamageOverlay.cpp:484). The standard leaves the algorithm to the
+ * implementation; this is the Microsoft standard library's, which the Windows client runs: the result is the high
+ * word of draw * range, and a draw whose low word falls under (2^32 - range) % range is drawn again.
+ * @param {function(): number} engine A 32-bit engine, such as one from `random.mt19937`.
+ * @param {number} min Inclusive lower bound, an int.
+ * @param {number} max Inclusive upper bound, an int.
+ * @returns {number} An integer in [min, max].
+ */
+export function uniformInt(engine, min, max)
+{
+    const range = (max - min + 1) >>> 0;
+    // The full 32-bit range takes the draw as it is.
+    if (range === 0) return (engine() + min) | 0;
+
+    let draw = engine();
+    let low = Math.imul(draw, range) >>> 0;
+    if (low < range)
+    {
+        const threshold = (0x100000000 - range) % range;
+        while (low < threshold)
+        {
+            draw = engine();
+            low = Math.imul(draw, range) >>> 0;
+        }
+    }
+
+    // The high word of the 64-bit product draw * range, from 16-bit halves: every partial sum stays below 2^53.
+    const drawHi = draw >>> 16, drawLo = draw & 0xffff;
+    const rangeHi = range >>> 16, rangeLo = range & 0xffff;
+    const middle = drawHi * rangeLo + drawLo * rangeHi + Math.floor(drawLo * rangeLo / 0x10000);
+    const high = drawHi * rangeHi + Math.floor(middle / 0x10000);
+    return (high + min) | 0;
+}
+
+/**
+ * `std::uniform_real_distribution<float>( min, max )` over a 32-bit engine, as Carbon draws damage sizes
+ * (trinity/trinity/Eve/SpaceObject/Attachments/EveDamageOverlay.cpp:485). The standard leaves the algorithm to the
+ * implementation; this is the Microsoft standard library's: the top 24 bits of one draw times 2^-24, then
+ * canonical * (max - min) + min in float. It is right only for an engine that returns 32 bits a draw.
+ * @param {function(): number} engine A 32-bit engine, such as one from `random.mt19937`.
+ * @param {number} min Lower bound.
+ * @param {number} max Upper bound.
+ * @returns {number} A float in [min, max]; float rounding can reach max.
+ */
+export function uniformRealFloat(engine, min, max)
+{
+    const canonical = f32((engine() >>> 8) * 2 ** -24);
+    const lower = f32(min);
+    return f32(f32(canonical * f32(f32(max) - lower)) + lower);
+}
+
 export const GAMMA_ENCODE = f32(0.454545);
 
 export const GAMMA_DECODE = f32(2.2);
@@ -366,4 +469,54 @@ export function degreesToRadians(degrees)
 export function radiansToDegrees(radians)
 {
     return radians * 180 / Math.PI;
+}
+
+/**
+ * Ours: the smooth step of a value between two edges: 0 at or below min, 1 at or above max, and the cubic
+ * t * t * (3 - 2 * t) between, t being the value's place in the range.
+ * @meta.cjs
+ * @param {number} a
+ * @param {number} min
+ * @param {number} max
+ * @returns {number} in [0, 1]
+ */
+export function smoothStep(a, min, max)
+{
+    if (a <= min) return 0;
+    if (a >= max) return 1;
+    a = (a - min) / (max - min);
+    return a * a * (3 - 2 * a);
+}
+
+/**
+ * Carbon: Tr2CurveColorMixer::InvertLinearValue (trinity/trinity/Curves/Tr2CurveColorMixer.cpp:81-89)
+ * One sRGB-encoded channel to linear, by the piecewise sRGB curve. Carbon names and comments it "linear to srgb";
+ * its arithmetic is the decode. Carbon's general conversion is the 2.2 power curve, `gammaToLinear`.
+ * @param {number} x - sRGB
+ * @returns {number} linear, a float
+ */
+export function linearFromSRGB(x)
+{
+    x = f32(x);
+    if (x < f32(0.04045))
+    {
+        return f32(x / f32(12.92));
+    }
+    return f32(Math.pow(f32(f32(x + f32(0.055)) / f32(1.055)), f32(2.4)));
+} // Tr2CurveColorMixer.cpp:81
+
+/**
+ * Ours: one linear channel to sRGB-encoded, the inverse of `linearFromSRGB` in the same float steps.
+ * @meta.cjs
+ * @param {number} x - linear
+ * @returns {number} sRGB, a float
+ */
+export function srgbFromLinear(x)
+{
+    x = f32(x);
+    if (x < f32(0.0031308))
+    {
+        return f32(x * f32(12.92));
+    }
+    return f32(f32(f32(1.055) * f32(Math.pow(x, f32(1 / f32(2.4))))) - f32(0.055));
 }
