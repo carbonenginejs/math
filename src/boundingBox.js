@@ -117,9 +117,12 @@ export function isInsideEpsilon(min, max, pos, epsilon)
 /**
  * Carbon: BoundingBoxUpdate( min, max, pos ) (BoundingBox.cpp:175-203)
  * Grows min/max to include pos.
- * @param {Float32Array} min
- * @param {Float32Array} max
- * @param {Float32Array} pos
+ * It serves as Destiny's `AABB::Update` (destiny/src/AABB.cpp:17-43) too: it stores no rounded value, so a
+ * Float64Array pair keeps Destiny's double. `AABB::Update` tests the low corner only when the point is not above
+ * the high one (`else if`), which gives another box only when min is above max, and Destiny builds no such box.
+ * @param {ArrayLike<number>} min
+ * @param {ArrayLike<number>} max
+ * @param {ArrayLike<number>} pos
  */
 export function updatePoint(min, max, pos)
 {
@@ -135,6 +138,45 @@ export function updatePoint(min, max, pos)
         }
     }
 } // BoundingBox.cpp:175
+
+/**
+ * Carbon: AABB::CanExcludeCollision (destiny/src/AABB.cpp:45-55)
+ * Whether a sphere moving from p0 to p1 certainly misses the box: true when the sphere is wholly beyond the same
+ * face of the box at the start and at the end. In double; a Float64Array pair keeps Destiny's corners.
+ * @param {ArrayLike<number>} min The box's low corner.
+ * @param {ArrayLike<number>} max The box's high corner.
+ * @param {ArrayLike<number>} p0 The sphere's centre at the start.
+ * @param {ArrayLike<number>} p1 The sphere's centre at the end.
+ * @param {number} radius The sphere's radius.
+ * @returns {boolean} True when the sweep cannot touch the box; false when it may.
+ */
+export function excludesSweptSphere(min, max, p0, p1, radius)
+{
+    // If the sphere is on one side of the aligned box before and after moving
+    // it definitely does NOT collide with the box.
+    return (p0[0] - radius > max[0] && p1[0] - radius > max[0]) ||
+        (p0[0] + radius < min[0] && p1[0] + radius < min[0]) ||
+        (p0[1] - radius > max[1] && p1[1] - radius > max[1]) ||
+        (p0[1] + radius < min[1] && p1[1] + radius < min[1]) ||
+        (p0[2] - radius > max[2] && p1[2] - radius > max[2]) ||
+        (p0[2] + radius < min[2] && p1[2] + radius < min[2]);
+} // AABB.cpp:45
+
+/**
+ * Carbon: AABB::GetLongestWidth (destiny/src/AABB.cpp:57-62)
+ * The longest of the box's three extents, in double.
+ * @param {ArrayLike<number>} min The box's low corner.
+ * @param {ArrayLike<number>} max The box's high corner.
+ * @returns {number} The longest extent.
+ */
+export function longestWidth(min, max)
+{
+    const
+        dx = max[0] - min[0],
+        dy = max[1] - min[1],
+        dz = max[2] - min[2];
+    return stdMax(dx, stdMax(dy, dz));
+} // AABB.cpp:57
 
 /**
  * Carbon: BoundingBoxUpdate( min, max, otherMin, otherMax ) (BoundingBox.cpp:169-173)

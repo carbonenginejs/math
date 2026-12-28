@@ -279,3 +279,148 @@ describe("boundingSphere", () =>
     });
 });
 
+
+// Destiny's AABB (destiny/src/AABB.cpp), whose box is a low and a high corner in double. The tests named
+// `Suite.Name` are ported from destiny/tests/TestAABB.cpp (gtest); `Update` is `boundingBox.updatePoint`.
+describe("boundingBox, Destiny's AABB", () =>
+{
+    const d3 = (x, y, z) => new Float64Array([ x, y, z ]);
+    const unitMin = d3(0.0, 0.0, 0.0), unitMax = d3(1.0, 1.0, 1.0);
+
+    test("Update.High", () =>
+    {
+        const low = d3(0, 0, 0), high = d3(0, 0, 0);
+        boundingBox.updatePoint(low, high, d3(1.0, 2.0, 3.0));
+        assert.deepStrictEqual(Array.from(high), [ 1.0, 2.0, 3.0 ]);
+        assert.deepStrictEqual(Array.from(low), [ 0, 0, 0 ]);
+    });
+
+    test("Update.Low", () =>
+    {
+        const low = d3(0, 0, 0), high = d3(0, 0, 0);
+        boundingBox.updatePoint(low, high, d3(-1.0, -2.0, -3.0));
+        assert.deepStrictEqual(Array.from(low), [ -1.0, -2.0, -3.0 ]);
+        assert.deepStrictEqual(Array.from(high), [ 0, 0, 0 ]);
+    });
+
+    test("Update.HighIgnore", () =>
+    {
+        const low = d3(0.0, 0.0, 0.0), high = d3(5.0, 5.0, 5.0);
+        boundingBox.updatePoint(low, high, d3(1.0, 2.0, 3.0));
+        assert.deepStrictEqual(Array.from(high), [ 5.0, 5.0, 5.0 ]);
+    });
+
+    test("Update.LowIgnore", () =>
+    {
+        const low = d3(-5.0, -5.0, -5.0), high = d3(0.0, 0.0, 0.0);
+        boundingBox.updatePoint(low, high, d3(-1.0, -2.0, -3.0));
+        assert.deepStrictEqual(Array.from(low), [ -5.0, -5.0, -5.0 ]);
+    });
+
+    test("updatePoint keeps double in a Float64Array pair, and matches AABB::Update's else-if for any box with low <= high", () =>
+    {
+        const low = d3(1e12, 0, 0), high = d3(1e12, 0, 0);
+        boundingBox.updatePoint(low, high, [ 1e12 + 0.25, -0.1, 0.1 ]);
+        assert.deepStrictEqual(Array.from(low), [ 1e12, -0.1, 0 ]);
+        assert.deepStrictEqual(Array.from(high), [ 1e12 + 0.25, 0, 0.1 ]);
+
+        // AABB::Update, as Carbon writes it
+        const update = (lo, hi, v) =>
+        {
+            for (let i = 0; i < 3; i++)
+            {
+                if (v[i] > hi[i]) hi[i] = v[i];
+                else if (v[i] < lo[i]) lo[i] = v[i];
+            }
+        };
+        let seed = 7;
+        const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 20 - 10;
+        const lo = d3(1, 1, 1), hi = d3(1, 1, 1), lo2 = d3(1, 1, 1), hi2 = d3(1, 1, 1);
+        for (let i = 0; i < 200; i++)
+        {
+            const v = [ random(), random(), random() ];
+            boundingBox.updatePoint(lo, hi, v);
+            update(lo2, hi2, v);
+            assert.deepStrictEqual(Array.from(lo), Array.from(lo2));
+            assert.deepStrictEqual(Array.from(hi), Array.from(hi2));
+        }
+    });
+
+    test("CanExcludeCollision.ExcludeReturnsFalseWhenRadiusIntersects", () =>
+    {
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, d3(-1.0, -1.0, 0.0), d3(-1.0, 1.0, 0.0), 1.0), false);
+    });
+
+    test("CanExcludeCollision.ExcludeLeft", () =>
+    {
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, d3(-1.0, -1.0, 0.0), d3(-1.0, 1.0, 0.0), 0.5), true);
+    });
+
+    test("CanExcludeCollision.ExcludeRight", () =>
+    {
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, d3(2.0, -1.0, 0.0), d3(2.0, 1.0, 0.0), 0.5), true);
+    });
+
+    test("CanExcludeCollision.ExcludeTop", () =>
+    {
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, d3(-1.0, 2.0, 0.0), d3(1.0, 2.0, 0.0), 0.5), true);
+    });
+
+    test("CanExcludeCollision.ExcludeBottom", () =>
+    {
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, d3(-1.0, -1.0, 0.0), d3(1.0, -1.0, 0.0), 0.5), true);
+    });
+
+    test("CanExcludeCollision.ExcludeFront", () =>
+    {
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, d3(-1.0, 0.0, 2.0), d3(1.0, 0.0, 2.0), 0.5), true);
+    });
+
+    test("CanExcludeCollision.ExcludeBack", () =>
+    {
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, d3(-1.0, 0.0, -1.0), d3(1.0, 0.0, -1.0), 0.5), true);
+    });
+
+    test("CanExcludeCollision.InsideBox", () =>
+    {
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, d3(0.5, 0.5, 0.5), d3(0.5, 0.5, 0.5), 0.5), false);
+    });
+
+    test("excludesSweptSphere: touching a face, crossing the box, and ending on another side are not excluded", () =>
+    {
+        // exactly touching the face: the comparison is strict
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, [ 1.5, 0.5, 0.5 ], [ 1.5, 0.5, 0.5 ], 0.5), false);
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, [ -0.5, 0.5, 0.5 ], [ -0.5, 0.5, 0.5 ], 0.5), false);
+        // from one side through to the other
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, [ -3, 0.5, 0.5 ], [ 4, 0.5, 0.5 ], 0.5), false);
+        // beyond one face at the start and another at the end: not excluded, though the path may miss
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, [ -3, 0.5, 0.5 ], [ 0.5, 5, 0.5 ], 0.5), false);
+        // a zero radius is a moving point
+        assert.strictEqual(boundingBox.excludesSweptSphere(unitMin, unitMax, [ 1.25, 0, 0 ], [ 1.25, 9, 9 ], 0), true);
+    });
+
+    test("GetLongestWidth.ZeroSize", () =>
+    {
+        assert.strictEqual(boundingBox.longestWidth(d3(0, 0, 0), d3(0, 0, 0)), 0.0);
+    });
+
+    test("GetLongestWidth.XAxisIsLongest", () =>
+    {
+        assert.strictEqual(boundingBox.longestWidth(d3(-0.5, -0.5, -0.5), d3(1.0, 0.5, 0.5)), 1.5);
+    });
+
+    test("GetLongestWidth.YAxisIsLongest", () =>
+    {
+        assert.strictEqual(boundingBox.longestWidth(d3(-0.5, -0.5, -0.5), d3(0.5, 1.0, 0.5)), 1.5);
+    });
+
+    test("GetLongestWidth.ZAxisIsLongest", () =>
+    {
+        assert.strictEqual(boundingBox.longestWidth(d3(-0.5, -0.5, -0.5), d3(0.5, 0.5, 1.0)), 1.5);
+    });
+
+    test("longestWidth keeps a small extent at large coordinates", () =>
+    {
+        assert.strictEqual(boundingBox.longestWidth(d3(1e12, 0, 0), d3(1e12 + 1, 0.5, 0.25)), 1);
+    });
+});
