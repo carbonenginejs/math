@@ -197,6 +197,36 @@ export function hermite(v1, r, v2, l, t, dt)
 } // TriMath.cpp:928
 
 /**
+ * Carbon: Tr2CurveScalar::GetSegmentTangent, the HERMITE case (trinity/trinity/Curves/Tr2CurveScalar.cpp:414-441)
+ * The slope at t of the Hermite segment `hermite` evaluates, in Carbon's float steps.
+ * Adapted: takes `hermite`'s loose arguments in place of the two keys: v1 and v2 are the keys' values, r is the
+ * first key's right tangent, l the second key's left tangent, t the time past the first key and dt the time between
+ * the keys. Carbon's zero-length case (:424-427) returns the second key's right tangent, which is not among these
+ * arguments, so it stays with the caller; dt 0 here divides by zero.
+ * @param {number} v1
+ * @param {number} r
+ * @param {number} v2
+ * @param {number} l
+ * @param {number} t
+ * @param {number} dt
+ * @returns {number}
+ */
+export function hermiteDerivative(v1, r, v2, l, t, dt)
+{
+    const length = f32(dt);
+    const inTangent = f32(r * length);
+    const outTangent = f32(l * length);
+    const s = f32(t / length);
+    const s2 = f32(s * s);
+    const m2s = f32(2.0 * s);
+    const c1 = f32(6.0 * s2 - 6.0 * s);
+    const c2 = -c1;
+    const c4 = f32(3.0 * s2 - m2s);
+    const c3 = f32(c4 - m2s + 1);
+    return f32((v1 * c1 + v2 * c2 + inTangent * c3 + outTangent * c4) / length);
+} // Tr2CurveScalar.cpp:414
+
+/**
  * Carbon: TriLinearize (TriMath.cpp:951-954)
  * @param {number} min
  * @param {number} max
@@ -433,7 +463,7 @@ export function gammaToLinear(value)
     return f32(Math.pow(f32(value), GAMMA_DECODE));
 } // TriUtil.h:136
 
-/** The view `dwordToFloat` reinterprets through: one uint32 and the float over the same bytes. */
+/** The view `dwordToFloat` and `floatToDword` reinterpret through: one uint32 and the float over the same bytes. */
 const DWORD_BITS = new Uint32Array(1), DWORD_FLOAT = new Float32Array(DWORD_BITS.buffer);
 
 /**
@@ -447,6 +477,19 @@ export function dwordToFloat(value)
 {
     DWORD_BITS[0] = value >>> 0;
     return DWORD_FLOAT[0];
+}
+
+/**
+ * Ours: the unsigned 32-bit integer that holds a float's bits, the inverse of `dwordToFloat`. The number is rounded
+ * to a float first.
+ * @meta.cjs
+ * @param {number} value The float.
+ * @returns {number} Unsigned 32-bit integer holding the float's bits.
+ */
+export function floatToDword(value)
+{
+    DWORD_FLOAT[0] = value;
+    return DWORD_BITS[0];
 }
 
 /**
@@ -487,6 +530,165 @@ export function smoothStep(a, min, max)
     a = (a - min) / (max - min);
     return a * a * (3 - 2 * a);
 }
+
+/**
+ * Ours: the fractional part, x - floor(x), as HLSL's `frac`: in [0, 1) for either sign.
+ * @meta.cjs
+ * @param {number} x
+ * @returns {number} in [0, 1)
+ */
+export function fract(x)
+{
+    return x - Math.floor(x);
+}
+
+/**
+ * Ours: the remainder of x / m that takes m's sign (three.js's `euclideanModulo`): for a positive m, x wrapped into
+ * [0, m).
+ * @meta.cjs
+ * @param {number} x
+ * @param {number} m
+ * @returns {number}
+ */
+export function euclideanModulo(x, m)
+{
+    return ((x % m) + m) % m;
+}
+
+/**
+ * Ours: x bounced between 0 and length (three.js's `pingPong`): it rises from 0 to length, falls back to 0, and
+ * repeats every 2 * length.
+ * @meta.cjs
+ * @param {number} x
+ * @param {number} [length=1]
+ * @returns {number} in [0, length]
+ */
+export function pingPong(x, length = 1)
+{
+    return length - Math.abs(euclideanModulo(x, length * 2) - length);
+}
+
+/**
+ * Ours: an angle wrapped to [-PI, PI]. Both ends are kept: PI stays PI and -PI stays -PI.
+ * @meta.cjs
+ * @param {number} radians
+ * @returns {number} radians, in [-PI, PI]
+ */
+export function wrapAngle(radians)
+{
+    radians %= 2 * Math.PI;
+    if (radians > Math.PI) return radians - 2 * Math.PI;
+    if (radians < -Math.PI) return radians + 2 * Math.PI;
+    return radians;
+}
+
+/**
+ * Ours: `wrapAngle` with the angle in degrees, wrapped to [-180, 180].
+ * @meta.cjs
+ * @param {number} degrees
+ * @returns {number} degrees, in [-180, 180]
+ */
+export function wrapAngleDegrees(degrees)
+{
+    degrees %= 360;
+    if (degrees > 180) return degrees - 360;
+    if (degrees < -180) return degrees + 360;
+    return degrees;
+}
+
+/**
+ * Ours: x carried from the range [a0, a1] to the range [b0, b1], linearly and without clamping (three.js's
+ * `mapLinear`).
+ * @meta.cjs
+ * @param {number} x
+ * @param {number} a0 The source range's start.
+ * @param {number} a1 The source range's end.
+ * @param {number} b0 The target range's start.
+ * @param {number} b1 The target range's end.
+ * @returns {number}
+ */
+export function remap(x, a0, a1, b0, b1)
+{
+    return b0 + (x - a0) * (b1 - b0) / (a1 - a0);
+}
+
+/**
+ * Ours: a moved towards b by the fraction 1 - e^(-lambda * dt), a lerp that covers the same ground over any split
+ * of the time step (three.js's `damp`).
+ * @meta.cjs
+ * @param {number} a The current value.
+ * @param {number} b The target.
+ * @param {number} lambda The rate; higher closes the gap sooner.
+ * @param {number} dt The time step.
+ * @returns {number}
+ */
+export function damp(a, b, lambda, dt)
+{
+    return a + (b - a) * (1 - Math.exp(-lambda * dt));
+}
+
+/**
+ * Ours: the greatest common divisor of two integers, as C++'s `std::gcd`: never negative, and gcd(0, 0) is 0.
+ * @meta.cjs
+ * @param {number} a An integer.
+ * @param {number} b An integer.
+ * @returns {number}
+ */
+export function gcd(a, b)
+{
+    a = Math.abs(a);
+    b = Math.abs(b);
+    while (b !== 0)
+    {
+        const remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    return a;
+}
+
+/**
+ * Ours: the least common multiple of two integers, as C++'s `std::lcm`, which Carbon aligns a buffer with
+ * (trinity/trinity/Tr2QuadRenderer.cpp:83): never negative, and 0 when either is 0.
+ * @meta.cjs
+ * @param {number} a An integer.
+ * @param {number} b An integer.
+ * @returns {number}
+ */
+export function lcm(a, b)
+{
+    if (a === 0 || b === 0) return 0;
+    return Math.abs(a) / gcd(a, b) * Math.abs(b);
+}
+
+/**
+ * Ours: whether an integer is a power of two (three.js's `isPowerOfTwo`). The test is on 32 bits; 0 is not one.
+ * @meta.cjs
+ * @param {number} n An integer.
+ * @returns {boolean}
+ */
+export function isPowerOfTwo(n)
+{
+    return (n & (n - 1)) === 0 && n !== 0;
+}
+
+/** Carbon: FLOAT_PRECISION_ERROR (blueexposure/BlueVariable.cpp:37), the default tolerance of `equals`. */
+const FLOAT_PRECISION_ERROR = f32(1e-6);
+
+/**
+ * Carbon: AreEqual<Be::FLOAT> (blueexposure/BlueVariable.cpp:200-204)
+ * Whether two floats differ by less than a tolerance: an absolute test, not one scaled by the values.
+ * Adapted: the tolerance is an argument, defaulting to the FLOAT_PRECISION_ERROR Carbon compares with.
+ * @param {number} a
+ * @param {number} b
+ * @param {number} [epsilon=1e-6] Carbon's FLOAT_PRECISION_ERROR (BlueVariable.cpp:37).
+ * @returns {boolean}
+ */
+export function equals(a, b, epsilon = FLOAT_PRECISION_ERROR)
+{
+    const d = f32(f32(a) - f32(b));
+    return Math.abs(d) < epsilon;
+} // BlueVariable.cpp:200
 
 /**
  * Carbon: Tr2CurveColorMixer::InvertLinearValue (trinity/trinity/Curves/Tr2CurveColorMixer.cpp:81-89)
