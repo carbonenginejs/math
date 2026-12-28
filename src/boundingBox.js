@@ -238,6 +238,9 @@ export function intersectAxisAlignedBox(minBoundsA, maxBoundsA, minBoundsB, maxB
 /**
  * Carbon: IntersectAxisAlignedBoxRay (BoundingBox.cpp:294-319)
  * Slab test; intersection receives the entry point rayOrigin + minT * rayDir even on a miss.
+ * Quirk (BoundingBox.cpp:317-318; Carbon known defect CE-511): the test returns `minT < maxT` with no test that
+ * maxT is at least 0, so a box wholly behind the ray's origin reports a hit, with the entry point behind the
+ * origin. Carbon documents the result as "may intersect"; reproduced. `Ray.intersectBox` is the exact test.
  * Carbon quirk, reproduced: for a degenerate box (min == max) the test is
  * `LengthSq( Normalize( min - rayOrigin ) - rayDir ) < 1e10`; both vectors are unit
  * length, so the left side is at most 4 and the point case reports a hit for any ray
