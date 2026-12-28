@@ -1,6 +1,6 @@
 // Source: math/include/Vector3_inline.h
 /** Internal float32 Vector3 kernels, pending complete precision-table selection. */
-export const vector3Float32 = { dot, squaredLength, length, normalize, clampLength, hermite, sphereBoundProbe, computeBoundingSphere };
+export const vector3Float32 = { dot, squaredLength, length, squaredDistance, distance, normalize, clampLength, hermite, sphereBoundProbe, computeBoundingSphere };
 
 /**
  * Carbon: Dot (math/include/Vector3_inline.h:163-166)
@@ -21,7 +21,7 @@ function dot(a, b)
  * @param {Float32Array} a Vector.
  * @returns {number} Squared length.
  */
-function lengthSq(a)
+function squaredLength(a)
 {
     return dot(a, a);
 }
@@ -35,6 +35,32 @@ function lengthSq(a)
 function length(a)
 {
     return Math.fround(Math.sqrt(squaredLength(a)));
+}
+
+/**
+ * Carbon writes `LengthSq( a - b )` (math/include/Vector3_inline.h:109, :169-172)
+ * Returns the float32 squared length of the float32 difference.
+ * @param {Float32Array} a First point.
+ * @param {Float32Array} b Second point.
+ * @returns {number} Squared distance.
+ */
+function squaredDistance(a, b)
+{
+    const f = Math.fround;
+    const dx = f(a[0] - b[0]), dy = f(a[1] - b[1]), dz = f(a[2] - b[2]);
+    return f(f(f(dx * dx) + f(dy * dy)) + f(dz * dz));
+}
+
+/**
+ * Carbon writes `Length( a - b )` (math/include/Vector3_inline.h:109, :175-178)
+ * Returns the float32 square root of the float32 squared distance.
+ * @param {Float32Array} a First point.
+ * @param {Float32Array} b Second point.
+ * @returns {number} Distance.
+ */
+function distance(a, b)
+{
+    return Math.fround(Math.sqrt(squaredDistance(a, b)));
 }
 
 /**

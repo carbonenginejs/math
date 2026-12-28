@@ -104,6 +104,21 @@ export class Vector3
         return out;
     }
 
+    /**
+     * Ours: gl-matrix's `vec3.zero`, for consumers: sets a vector3 to (0, 0, 0), as Carbon's default constructor
+     * does (math/include/Vector3_inline.h:5-8).
+     * @meta.cjs
+     * @param {vector3} out
+     * @returns {vector3} out
+     */
+    static zero(out)
+    {
+        out[0] = 0;
+        out[1] = 0;
+        out[2] = 0;
+        return out;
+    }
+
     /** Adds two vector3s component-wise */
     static add(out, a, b)
     {
@@ -190,6 +205,34 @@ export class Vector3
         return f32(Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]));
     } // Vector3_inline.h:175
 
+    /**
+     * Ours: gl-matrix's `vec3.squaredDistance`, for consumers. Carbon writes `LengthSq( a - b )`
+     * (math/include/Vector3_inline.h:169); the difference is a float Vector3, as it is there.
+     * @meta.cjs
+     * @param {vector3} a
+     * @param {vector3} b
+     * @returns {number} The squared length of a - b.
+     */
+    static squaredDistance(a, b)
+    {
+        const dx = f32(a[0] - b[0]), dy = f32(a[1] - b[1]), dz = f32(a[2] - b[2]);
+        return f32(dx * dx + dy * dy + dz * dz);
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.distance`, for consumers. Carbon writes `Length( a - b )`
+     * (math/include/Vector3_inline.h:175); the difference is a float Vector3, as it is there.
+     * @meta.cjs
+     * @param {vector3} a
+     * @param {vector3} b
+     * @returns {number} The length of a - b.
+     */
+    static distance(a, b)
+    {
+        const dx = f32(a[0] - b[0]), dy = f32(a[1] - b[1]), dz = f32(a[2] - b[2]);
+        return f32(Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+
     /** Normalizes a vector3 with Carbon's overflow guard (divide by the largest component first) */
     static normalize(out, a)
     {
@@ -242,6 +285,25 @@ export class Vector3
         out[2] = az + f32(f32(b[2] - az) * t);
         return out;
     } // Vector3_inline.h:211
+
+    /**
+     * Ours: gl-matrix's `vec3.scaleAndAdd`, for consumers: a + b * s. Carbon writes it with the operators
+     * (math/include/Vector3_inline.h:103, :121); the scaled vector is a float Vector3, as it is there.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or b
+     * @param {vector3} a
+     * @param {vector3} b
+     * @param {number} s The scale applied to b.
+     * @returns {vector3} out
+     */
+    static scaleAndAdd(out, a, b, s)
+    {
+        const t = f32(s);
+        out[0] = a[0] + f32(b[0] * t);
+        out[1] = a[1] + f32(b[1] * t);
+        out[2] = a[2] + f32(b[2] * t);
+        return out;
+    }
 
     /**
      * Carbon: Maximize (math/include/Vector3_inline.h:217-220)
@@ -377,6 +439,338 @@ export class Vector3
         }
         return f32(Math.sqrt(radius));
     } // Vector3.cpp:7
+
+    /**
+     * Carbon: MaxVectorComponent (trinity/trinity/Tr2ShLightingManager.cpp:385-388)
+     * The largest of x, y and z. A file-local function there; on Vector3 here. Each `std::max` keeps its first
+     * argument on an unordered comparison.
+     * @param {vector3} v
+     * @returns {number}
+     */
+    static maxComponent(v)
+    {
+        const yz = v[1] < v[2] ? v[2] : v[1];
+        return v[0] < yz ? yz : v[0];
+    } // Tr2ShLightingManager.cpp:385
+
+    /**
+     * DirectXMath: XMVector3LengthEst, its SSE path (Inc/DirectXMathVector.inl): the float squares summed
+     * (x + z) + y, then a square root. That path takes no reciprocal-root estimate, so the result is the float
+     * length in that summing order. Carbon calls it at trinity/trinity/Particle/Tr2ParticleFluidDragForce.cpp:28.
+     * @param {vector3} a
+     * @returns {number} The length.
+     */
+    static lengthEstSse(a)
+    {
+        const x = f32(a[0]), y = f32(a[1]), z = f32(a[2]);
+        return f32(Math.sqrt(f32(f32(f32(x * x) + f32(z * z)) + f32(y * y))));
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.divide`, for consumers: a / b component-wise.
+     * Modelled on: Vector2::operator/( const Vector2& ) (math/include/Vector2_inline.h:122); Carbon's Vector3 has
+     * none.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or b
+     * @param {vector3} a
+     * @param {vector3} b
+     * @returns {vector3} out
+     */
+    static divide(out, a, b)
+    {
+        out[0] = a[0] / b[0];
+        out[1] = a[1] / b[1];
+        out[2] = a[2] / b[2];
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.inverse`, for consumers: 1 / a component-wise.
+     * @meta.cjs
+     * @param {vector3} out - may alias a
+     * @param {vector3} a
+     * @returns {vector3} out
+     */
+    static inverse(out, a)
+    {
+        out[0] = 1 / a[0];
+        out[1] = 1 / a[1];
+        out[2] = 1 / a[2];
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.ceil`, for consumers: Math.ceil component-wise.
+     * @meta.cjs
+     * @param {vector3} out - may alias a
+     * @param {vector3} a
+     * @returns {vector3} out
+     */
+    static ceil(out, a)
+    {
+        out[0] = Math.ceil(a[0]);
+        out[1] = Math.ceil(a[1]);
+        out[2] = Math.ceil(a[2]);
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.floor`, for consumers: Math.floor component-wise.
+     * @meta.cjs
+     * @param {vector3} out - may alias a
+     * @param {vector3} a
+     * @returns {vector3} out
+     */
+    static floor(out, a)
+    {
+        out[0] = Math.floor(a[0]);
+        out[1] = Math.floor(a[1]);
+        out[2] = Math.floor(a[2]);
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.round`, for consumers: rounds each component to the nearest integer, a half going
+     * away from zero as gl-matrix 3.4's symmetric round sends it (Math.round alone sends -1.5 to -1).
+     * @meta.cjs
+     * @param {vector3} out - may alias a
+     * @param {vector3} a
+     * @returns {vector3} out
+     */
+    static round(out, a)
+    {
+        out[0] = Math.sign(a[0]) * Math.round(Math.abs(a[0]));
+        out[1] = Math.sign(a[1]) * Math.round(Math.abs(a[1]));
+        out[2] = Math.sign(a[2]) * Math.round(Math.abs(a[2]));
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.transformMat3`, for consumers: a * m for a Matrix3, the row vector times the matrix
+     * whose basis rows sit at [0..2], [3..5] and [6..8]. The storage is gl-matrix's, so the result is its result.
+     * @meta.cjs
+     * @param {vector3} out - may alias a
+     * @param {vector3} a
+     * @param {Float32Array} m - 9 floats
+     * @returns {vector3} out
+     */
+    static transformMat3(out, a, m)
+    {
+        const x = a[0], y = a[1], z = a[2];
+        out[0] = x * m[0] + y * m[3] + z * m[6];
+        out[1] = x * m[1] + y * m[4] + z * m[7];
+        out[2] = x * m[2] + y * m[5] + z * m[8];
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.rotateX`, for consumers: rotates a about the X axis through `origin`. The turn is
+     * the one `Matrix.fromXRotation` applies to a row vector.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or origin
+     * @param {vector3} a
+     * @param {vector3} origin The point the axis passes through.
+     * @param {number} angle Radians.
+     * @returns {vector3} out
+     */
+    static rotateX(out, a, origin, angle)
+    {
+        const s = Math.sin(angle), c = Math.cos(angle);
+        const ox = origin[0], oy = origin[1], oz = origin[2];
+        const px = a[0] - ox, py = a[1] - oy, pz = a[2] - oz;
+        out[0] = px + ox;
+        out[1] = py * c - pz * s + oy;
+        out[2] = py * s + pz * c + oz;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateX` with the angle in degrees.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or origin
+     * @param {vector3} a
+     * @param {vector3} origin The point the axis passes through.
+     * @param {number} degrees
+     * @returns {vector3} out
+     */
+    static rotateXDegrees(out, a, origin, degrees)
+    {
+        return Vector3.rotateX(out, a, origin, scalar.degreesToRadians(degrees));
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.rotateY`, for consumers: rotates a about the Y axis through `origin`. The turn is
+     * the one `Matrix.fromYRotation` applies to a row vector.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or origin
+     * @param {vector3} a
+     * @param {vector3} origin The point the axis passes through.
+     * @param {number} angle Radians.
+     * @returns {vector3} out
+     */
+    static rotateY(out, a, origin, angle)
+    {
+        const s = Math.sin(angle), c = Math.cos(angle);
+        const ox = origin[0], oy = origin[1], oz = origin[2];
+        const px = a[0] - ox, py = a[1] - oy, pz = a[2] - oz;
+        out[0] = pz * s + px * c + ox;
+        out[1] = py + oy;
+        out[2] = pz * c - px * s + oz;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateY` with the angle in degrees.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or origin
+     * @param {vector3} a
+     * @param {vector3} origin The point the axis passes through.
+     * @param {number} degrees
+     * @returns {vector3} out
+     */
+    static rotateYDegrees(out, a, origin, degrees)
+    {
+        return Vector3.rotateY(out, a, origin, scalar.degreesToRadians(degrees));
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.rotateZ`, for consumers: rotates a about the Z axis through `origin`. The turn is
+     * the one `Matrix.fromZRotation` applies to a row vector.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or origin
+     * @param {vector3} a
+     * @param {vector3} origin The point the axis passes through.
+     * @param {number} angle Radians.
+     * @returns {vector3} out
+     */
+    static rotateZ(out, a, origin, angle)
+    {
+        const s = Math.sin(angle), c = Math.cos(angle);
+        const ox = origin[0], oy = origin[1], oz = origin[2];
+        const px = a[0] - ox, py = a[1] - oy, pz = a[2] - oz;
+        out[0] = px * c - py * s + ox;
+        out[1] = px * s + py * c + oy;
+        out[2] = pz + oz;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateZ` with the angle in degrees.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or origin
+     * @param {vector3} a
+     * @param {vector3} origin The point the axis passes through.
+     * @param {number} degrees
+     * @returns {vector3} out
+     */
+    static rotateZDegrees(out, a, origin, degrees)
+    {
+        return Vector3.rotateZ(out, a, origin, scalar.degreesToRadians(degrees));
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.slerp`, for consumers: spherical interpolation between two unit vectors. As in
+     * gl-matrix, parallel inputs divide by a zero sine and give NaN.
+     * @meta.cjs
+     * @param {vector3} out - may alias a or b
+     * @param {vector3} a
+     * @param {vector3} b
+     * @param {number} t Interpolation amount, 0 at a and 1 at b.
+     * @returns {vector3} out
+     */
+    static slerp(out, a, b, t)
+    {
+        const angle = Math.acos(scalar.clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1));
+        const sinTotal = Math.sin(angle);
+        const ratioA = Math.sin((1 - t) * angle) / sinTotal;
+        const ratioB = Math.sin(t * angle) / sinTotal;
+        out[0] = ratioA * a[0] + ratioB * b[0];
+        out[1] = ratioA * a[1] + ratioB * b[1];
+        out[2] = ratioA * a[2] + ratioB * b[2];
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.bezier`, for consumers: a cubic Bezier curve from a to d with control points b
+     * and c.
+     * @meta.cjs
+     * @param {vector3} out - may alias any input
+     * @param {vector3} a The start point.
+     * @param {vector3} b The first control point.
+     * @param {vector3} c The second control point.
+     * @param {vector3} d The end point.
+     * @param {number} t Interpolation amount, 0 at a and 1 at d.
+     * @returns {vector3} out
+     */
+    static bezier(out, a, b, c, d, t)
+    {
+        const inverseFactor = 1 - t;
+        const inverseFactorTimesTwo = inverseFactor * inverseFactor;
+        const factorTimes2 = t * t;
+        const factor1 = inverseFactorTimesTwo * inverseFactor;
+        const factor2 = 3 * t * inverseFactorTimesTwo;
+        const factor3 = 3 * factorTimes2 * inverseFactor;
+        const factor4 = factorTimes2 * t;
+        const x = a[0] * factor1 + b[0] * factor2 + c[0] * factor3 + d[0] * factor4;
+        const y = a[1] * factor1 + b[1] * factor2 + c[1] * factor3 + d[1] * factor4;
+        const z = a[2] * factor1 + b[2] * factor2 + c[2] * factor3 + d[2] * factor4;
+        out[0] = x;
+        out[1] = y;
+        out[2] = z;
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.forEach`, for consumers: runs a function over each vector3 in an array, writing each
+     * result back. The function gets one scratch vector as both its output and its input.
+     * @meta.cjs
+     * @param {Float32Array} a The array of vectors.
+     * @param {number} stride Floats between one vector and the next; 0 for 3.
+     * @param {number} offset Floats to skip at the start.
+     * @param {number} count Vectors to visit; 0 for all that remain.
+     * @param {function(vector3, vector3, *): void} fn Called as fn(out, vector, arg).
+     * @param {*} [arg] Passed to fn.
+     * @returns {Float32Array} a
+     */
+    static forEach(a, stride, offset, count, fn, arg)
+    {
+        const vec = scratch.forEach;
+        if (!stride) stride = 3;
+        if (!offset) offset = 0;
+        const end = count ? Math.min(count * stride + offset, a.length) : a.length;
+        for (let i = offset; i < end; i += stride)
+        {
+            vec[0] = a[i];
+            vec[1] = a[i + 1];
+            vec[2] = a[i + 2];
+            fn(vec, vec, arg);
+            a[i] = vec[0];
+            a[i + 1] = vec[1];
+            a[i + 2] = vec[2];
+        }
+        return a;
+    }
+
+    /**
+     * Ours: the unit X axis. Shared: do not write to it.
+     * @meta.cjs
+     * @type {vector3}
+     */
+    static X_AXIS = new Float32Array([ 1, 0, 0 ]);
+
+    /**
+     * Ours: the unit Y axis. Shared: do not write to it.
+     * @meta.cjs
+     * @type {vector3}
+     */
+    static Y_AXIS = new Float32Array([ 0, 1, 0 ]);
+
+    /**
+     * Ours: the unit Z axis. Shared: do not write to it.
+     * @meta.cjs
+     * @type {vector3}
+     */
+    static Z_AXIS = new Float32Array([ 0, 0, 1 ]);
 
     /**
      * Carbon: TRITRANSFORMAXIS (blue/include/ITriConstants.h:74-78)
@@ -690,6 +1084,7 @@ const scratch = {
     quat_1: new Float32Array(4),
     mat4_0: new Float32Array(16),
     mat4_1: new Float32Array(16),
+    forEach: new Float32Array(3),
     sq: new Float32Array(3),
     quat: new Float32Array(5),
     ret: new Float32Array(5),
