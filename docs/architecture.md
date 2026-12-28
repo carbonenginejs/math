@@ -24,8 +24,8 @@ that needs it. It imports nothing but its own modules.
 | `boundingBox`, `boundingSphere` | `trinity/Utilities` | the bounding helpers |
 | `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`), and ours: the format readers' four-angle frame helpers (`packFrames`, `decodeFrame`, `unpackMesh`) |
 | `geometry` | ours; `trinity/Utilities/GeometryUtils.h` | the format readers' mesh helpers: face normals, generated normals, tangents and binormals, bounds; Carbon's ray and triangle test, `intersectTri` |
-| `Matrix3` | ours | a 3x3 matrix, which Carbon's maths has none of: `create`, `copy`, `clone` |
-| `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `vector3Rotate` |
+| `Matrix3` | ours | a 3x3 matrix, which Carbon's maths has none of, with gl-matrix's `mat3` operations in Carbon's order |
+| `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `vector3Rotate`, `quaternionRotationMatrix`, `matrixLookAtLH`, `matrixPerspectiveRH`, `matrixDecompose` |
 | `initialize` | ours | `initializeMath`, which selects the precision once |
 | `random` | the C++ standard library | `random.mt19937( seed )` and `random.minstdRand( seed )`, callable `std::mt19937` and `std::minstd_rand` engines; `random.createMinStdRandom( seed )`, the floats in [0, 1) Carbon draws from a `std::minstd_rand`; and `random.randomDevice()` |
 
@@ -44,7 +44,9 @@ The barrel (`@carbonenginejs/math`) exports every module but `random`, which has
   (`Matrix.fromAxisAngleDegrees`).
 - **Row vectors.** Carbon is row-vector: `v' = v * M`, and compositions read left to right in application order.
   `Matrix.multiply(out, a, b)` is Carbon's `a * b`. `Matrix.transformVector4` (and its Vector3 and Vector2 forms) is `p * m`;
-  `Matrix.transformByTranspose` is Carbon's `m * p`, which dots the matrix rows.
+  `Matrix.transformByTranspose` is Carbon's `m * p`, which dots the matrix rows. An incremental operation names its
+  order: `Matrix.rotateZBefore(out, angle, m)` is the Z rotation times `m`, the rotation applied first, as
+  `translateBefore(out, v, m)` is; `Matrix3` and `Quaternion` follow the same rule.
 - **Storage.** Values are plain `Float32Array`s (`Uint16Array` for half vectors) in Carbon's row-major order. That is
   byte-identical to a column-major matrix of the same transform: element `_rc` sits at `[(r - 1) * 4 + (c - 1)]`,
   the basis rows at `[0..2]`, `[4..6]`, `[8..10]`, the translation at `[12..14]`.
