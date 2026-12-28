@@ -19,6 +19,7 @@
     ".": "./src/index.js",
     "./AxisAlignedBox": "./src/AxisAlignedBox.js",
     "./AxisAlignedEllipsoid": "./src/AxisAlignedEllipsoid.js",
+    "./BoxShape": "./src/BoxShape.js",
     "./Color": "./src/Color.js",
     "./Float4x3": "./src/Float4x3.js",
     "./Float_16": "./src/Float_16.js",

@@ -13,6 +13,7 @@
 
 export * from "./AxisAlignedBox.js";
 export * from "./AxisAlignedEllipsoid.js";
+export * from "./BoxShape.js";
 export * from "./Color.js";
 export * from "./Float4x3.js";
 export * from "./Float_16.js";
