@@ -130,3 +130,143 @@ test("Vector2Test.Vec2Normalize", () =>
     assert.equal(b[0], f32(a[0] / l));
     assert.equal(b[1], f32(a[1] / l));
 });
+
+// ------------------------------------------------------------------------------------
+// The gl-matrix-shaped additions (ours). Each is held to gl-matrix's formula, written out here in doubles; ours
+// rounds where Carbon would hold a float, so the two agree to float precision.
+// ------------------------------------------------------------------------------------
+
+function expectNear(expected, actual, tolerance = 1e-5)
+{
+    assert.ok(Math.abs(expected - actual) <= tolerance * Math.max(Math.abs(expected), 1), `expected ${expected}, got ${actual}`);
+}
+
+test("clone, set and zero", () =>
+{
+    const a = Vector2.fromValues(1, 2);
+    const b = Vector2.clone(a);
+    assert.notEqual(b, a);
+    assert.deepEqual(Array.from(b), [ 1, 2 ]);
+    assert.equal(Vector2.set(b, 3, 4), b);
+    assert.deepEqual(Array.from(b), [ 3, 4 ]);
+    assert.equal(Vector2.zero(b), b);
+    assert.deepEqual(Array.from(b), [ 0, 0 ]);
+});
+
+test("dot, squaredLength, distance and squaredDistance", () =>
+{
+    const a = Vector2.fromValues(1, 2), b = Vector2.fromValues(4, 6);
+    assert.equal(Vector2.dot(a, b), 16);
+    assert.equal(Vector2.squaredLength(b), 52);
+    assert.equal(Vector2.squaredDistance(a, b), 25);
+    assert.equal(Vector2.distance(a, b), 5);
+
+    const c = Vector2.fromValues(0.1, -7.3), d = Vector2.fromValues(-3.6, 0.2);
+    assert.equal(Vector2.distance(c, d), Vector2.length(Vector2.subtract(Vector2.create(), c, d)));
+    expectNear(Math.hypot(c[0] - d[0], c[1] - d[1]), Vector2.distance(c, d));
+    expectNear(c[0] * d[0] + c[1] * d[1], Vector2.dot(c, d));
+});
+
+test("scaleAndAdd and lerp, and out as either input", () =>
+{
+    const a = Vector2.fromValues(1, 2), b = Vector2.fromValues(0.5, -4);
+    assert.deepEqual(Array.from(Vector2.scaleAndAdd(Vector2.create(), a, b, 2.5)), [ 2.25, -8 ]);
+    assert.deepEqual(Array.from(Vector2.lerp(Vector2.create(), a, b, 0.5)), [ 0.75, -1 ]);
+    assert.deepEqual(Array.from(Vector2.lerp(Vector2.create(), a, b, 0)), [ 1, 2 ]);
+    assert.deepEqual(Array.from(Vector2.lerp(Vector2.create(), a, b, 1)), [ 0.5, -4 ]);
+
+    const aliasA = Vector2.clone(a), aliasB = Vector2.clone(b);
+    assert.equal(Vector2.scaleAndAdd(aliasA, aliasA, b, 2.5), aliasA);
+    Vector2.scaleAndAdd(aliasB, a, aliasB, 2.5);
+    assert.deepEqual(Array.from(aliasA), [ 2.25, -8 ]);
+    assert.deepEqual(Array.from(aliasB), [ 2.25, -8 ]);
+    const lerpAlias = Vector2.clone(b);
+    Vector2.lerp(lerpAlias, a, lerpAlias, 0.5);
+    assert.deepEqual(Array.from(lerpAlias), [ 0.75, -1 ]);
+});
+
+test("max, min, inverse, ceil, floor and round, as gl-matrix's", () =>
+{
+    const a = Vector2.fromValues(1.5, -2.5), b = Vector2.fromValues(-4, 0.5);
+    assert.deepEqual(Array.from(Vector2.max(Vector2.create(), a, b)), [ 1.5, 0.5 ]);
+    assert.deepEqual(Array.from(Vector2.min(Vector2.create(), a, b)), [ -4, -2.5 ]);
+    assert.deepEqual(Array.from(Vector2.inverse(Vector2.create(), b)), [ -0.25, 2 ]);
+    assert.deepEqual(Array.from(Vector2.ceil(Vector2.create(), a)), [ 2, -2 ]);
+    assert.deepEqual(Array.from(Vector2.floor(Vector2.create(), a)), [ 1, -3 ]);
+    // gl-matrix 3.4's round sends a half away from zero; Math.round would give -2 for -2.5.
+    assert.deepEqual(Array.from(Vector2.round(Vector2.create(), a)), [ 2, -3 ]);
+    const alias = Vector2.clone(a);
+    Vector2.max(alias, alias, b);
+    assert.deepEqual(Array.from(alias), [ 1.5, 0.5 ]);
+});
+
+test("cross lies on Z", () =>
+{
+    const out = new Float32Array([ 9, 9, 9 ]);
+    assert.equal(Vector2.cross(out, Vector2.fromValues(1, 2), Vector2.fromValues(3, 5)), out);
+    assert.deepEqual(Array.from(out), [ 0, 0, -1 ]);
+});
+
+test("equals compares within Carbon's tolerance, as Vector3.equals does", () =>
+{
+    const a = Vector2.fromValues(1, 2);
+    assert.ok(Vector2.equals(a, Vector2.fromValues(1, 2)));
+    assert.ok(Vector2.equals(a, Vector2.fromValues(1.000001, 2)));
+    assert.ok(!Vector2.equals(a, Vector2.fromValues(1.001, 2)));
+    assert.ok(Vector2.equals(a, Vector2.fromValues(1.001, 2), 0.01));
+});
+
+test("rotate, angle and signedAngle, with their Degrees forms", () =>
+{
+    const zero = Vector2.create(), x = Vector2.fromValues(1, 0), y = Vector2.fromValues(0, 1);
+    // A positive quarter turn takes X to Y.
+    const turned = Vector2.rotate(Vector2.create(), x, zero, Math.PI / 2);
+    expectNear(0, turned[0]);
+    expectNear(1, turned[1]);
+
+    const a = Vector2.fromValues(1, 2), origin = Vector2.fromValues(0.5, -1), angle = 0.7;
+    const s = Math.sin(angle), c = Math.cos(angle), p0 = a[0] - origin[0], p1 = a[1] - origin[1];
+    const rotated = Vector2.rotate(Vector2.create(), a, origin, angle);
+    expectNear(p0 * c - p1 * s + origin[0], rotated[0]);
+    expectNear(p0 * s + p1 * c + origin[1], rotated[1]);
+    const aliasA = Vector2.clone(a), aliasOrigin = Vector2.clone(origin);
+    Vector2.rotate(aliasA, aliasA, origin, angle);
+    Vector2.rotate(aliasOrigin, a, aliasOrigin, angle);
+    assert.deepEqual(Array.from(aliasA), Array.from(rotated));
+    assert.deepEqual(Array.from(aliasOrigin), Array.from(rotated));
+
+    assert.equal(Vector2.angle(x, y), f32(Math.PI / 2));
+    assert.equal(Vector2.angle(y, x), f32(Math.PI / 2));
+    assert.equal(Vector2.signedAngle(x, y), f32(Math.PI / 2));
+    assert.equal(Vector2.signedAngle(y, x), f32(-Math.PI / 2));
+    expectNear(angle, Vector2.signedAngle(a, Vector2.rotate(Vector2.create(), a, zero, angle)));
+    expectNear(angle, Vector2.angle(Vector2.rotate(Vector2.create(), a, zero, angle), a));
+
+    const radians = 37 * Math.PI / 180;
+    assert.deepEqual(Vector2.rotateDegrees(Vector2.create(), a, origin, 37), Vector2.rotate(Vector2.create(), a, origin, radians));
+    assert.equal(Vector2.angleDegrees(x, y), f32(Math.PI / 2) * 180 / Math.PI);
+    assert.equal(Vector2.signedAngleDegrees(y, x), f32(-Math.PI / 2) * 180 / Math.PI);
+    expectNear(-90, Vector2.signedAngleDegrees(y, x));
+});
+
+test("transformMat3 is the point times the matrix, gl-matrix's result on the same storage", () =>
+{
+    const m = new Float32Array([ 1, 2, 0, 3, 4, 0, 5, 6, 1 ]);
+    const a = Vector2.fromValues(2, -1);
+    // gl-matrix: out[0] = m[0] * x + m[3] * y + m[6]; out[1] = m[1] * x + m[4] * y + m[7].
+    assert.deepEqual(Array.from(Vector2.transformMat3(Vector2.create(), a, m)), [ 2 - 3 + 5, 4 - 4 + 6 ]);
+    const alias = Vector2.clone(a);
+    Vector2.transformMat3(alias, alias, m);
+    assert.deepEqual(Array.from(alias), [ 4, 6 ]);
+});
+
+test("forEach visits vectors by stride, offset and count, as gl-matrix's", () =>
+{
+    const double = (out, v, arg) => Vector2.scale(out, v, arg);
+    const data = new Float32Array([ 9, 1, 2, 9, 3, 4, 9, 5, 6 ]);
+    assert.equal(Vector2.forEach(data, 3, 1, 2, double, 2), data);
+    assert.deepEqual(Array.from(data), [ 9, 2, 4, 9, 6, 8, 9, 5, 6 ]);
+    const packed = new Float32Array([ 1, 2, 3, 4 ]);
+    Vector2.forEach(packed, 0, 0, 0, double, 3);
+    assert.deepEqual(Array.from(packed), [ 3, 6, 9, 12 ]);
+});
