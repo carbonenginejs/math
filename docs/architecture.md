@@ -27,7 +27,7 @@ that needs it. It imports nothing but its own modules.
 | `Matrix3` | ours | a 3x3 matrix, which Carbon's maths has none of: `create`, `copy`, `clone` |
 | `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `vector3Rotate` |
 | `initialize` | ours | `initializeMath`, which selects the precision once |
-| `random` | the C++ standard library | `random.mt19937( seed )`, a callable `std::mt19937`, and `random.randomDevice()` |
+| `random` | the C++ standard library | `random.mt19937( seed )` and `random.minstdRand( seed )`, callable `std::mt19937` and `std::minstd_rand` engines; `random.createMinStdRandom( seed )`, the floats in [0, 1) Carbon draws from a `std::minstd_rand`; and `random.randomDevice()` |
 
 The barrel (`@carbonenginejs/math`) exports every module but `random`, which has its own subpath.
 
@@ -50,7 +50,8 @@ The barrel (`@carbonenginejs/math`) exports every module but `random`, which has
 - **Precision.** `initializeMath({ precision: "double" })`, the default, computes scalar intermediates in double and
   rounds where Carbon stores a `float`: a value type such as a `Vector3` or `Matrix`, or a `float` local. A
   `"float32"` request throws `CARBON_FLOAT32_UNAVAILABLE`: native float agreement is not established.
-- **Exactness of the random engine.** `random.mt19937` reproduces the native engine's sequence for every seed.
+- **Exactness of the random engines.** `random.mt19937` and `random.minstdRand` reproduce the native engines'
+  sequences for every seed.
 - **Temporaries.** `Vector2`, `Vector3`, `Vector3d`, `Vector4`, `Quaternion`, `Matrix`, `Plane`, `AxisAlignedBox`,
   `Sphere` and `Ray` have `alloc` and `unalloc` (and `Vector3.unallocMany`): ours, not Carbon's. Carbon keeps temporaries on the
   stack as value types; JavaScript has none, so a hot path takes scratch from a pool and hands it back. A pooled
