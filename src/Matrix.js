@@ -1,5 +1,6 @@
 import { Quaternion } from "./Quaternion.js";
 import { Vector3 } from "./Vector3.js";
+import { matrixDecompose, matrixLookAtLH, matrixPerspectiveRH } from "./directXMath.js";
 import { allocView, freeView } from "./pool.js";
 import { degreesToRadians } from "./scalar.js";
 
@@ -37,6 +38,15 @@ import { degreesToRadians } from "./scalar.js";
 
 export class Matrix
 {
+    /**
+     * The DirectXMath routines Carbon calls directly on a matrix, where Carbon's own maths gives a different result:
+     * `lookAtLH` is XMMatrixLookAtLH (Carbon's LookAtMatrix is the right-handed form), `perspectiveRH` is
+     * XMMatrixPerspectiveRH (Carbon's maths has no width and height form), and `decompose` is XMMatrixDecompose,
+     * which handles a mirrored matrix where Carbon's Decompose does not. See `directXMath.js`.
+     * @type {{lookAtLH: typeof matrixLookAtLH, perspectiveRH: typeof matrixPerspectiveRH, decompose: typeof matrixDecompose}}
+     */
+    static directX = { lookAtLH: matrixLookAtLH, perspectiveRH: matrixPerspectiveRH, decompose: matrixDecompose };
+
     /**
      * Creates an identity matrix (Carbon's default constructor)
      * @returns {matrix}

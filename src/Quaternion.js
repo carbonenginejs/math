@@ -1,5 +1,5 @@
 import { Vector3 } from "./Vector3.js";
-import { XM_PI } from "./directXMath.js";
+import { XM_PI, quaternionRotationMatrix } from "./directXMath.js";
 import { allocView, freeView } from "./pool.js";
 import { degreesToRadians, radiansToDegrees } from "./scalar.js";
 
@@ -21,6 +21,13 @@ import { degreesToRadians, radiansToDegrees } from "./scalar.js";
 
 export class Quaternion
 {
+    /**
+     * The DirectXMath routine Carbon calls directly on a quaternion: `fromMatrix` is XMQuaternionRotationMatrix,
+     * which Carbon's attachment sets call (EveHazeSet.cpp:343, EvePlaneSet.cpp:397). See `directXMath.js`.
+     * @type {{fromMatrix: typeof quaternionRotationMatrix}}
+     */
+    static directX = { fromMatrix: quaternionRotationMatrix };
+
     /**
      * Creates an identity quaternion (Carbon's default constructor)
      * @returns {quaternion}

@@ -1,7 +1,7 @@
 // DirectXMath routines that Carbon's code calls directly and its own maths library does not wrap.
-// DirectXMath is a header of free functions, so this module is a camelCase namespace
-// (`directXMath.vector3Rotate`). Each XMVECTOR temporary is a float32 store, as the port's other DirectXMath
-// routines keep them (boundingBox.js, XMVector3InverseRotate).
+// Users reach them through the type they act on: `Vector3.directX`, `Quaternion.directX` and `Matrix.directX`.
+// This module holds the bodies and the XM_ constants. Each XMVECTOR temporary is a float32 store, as the port's other
+// DirectXMath routines keep them (boundingBox.js, XMVector3InverseRotate).
 
 import { Quaternion } from "./Quaternion.js";
 
@@ -294,6 +294,19 @@ export function matrixDecompose(outScale, outRotQuat, outTrans, m)
     rows[8] = r2[0]; rows[9] = r2[1]; rows[10] = r2[2];
     quaternionRotationMatrix(outRotQuat, rows);
     return true;
+}
+
+/**
+ * DirectXMath: XMVector3LengthEst, its SSE path (Inc/DirectXMathVector.inl): the float squares summed
+ * (x + z) + y, then a square root. That path takes no reciprocal-root estimate, so the result is the float
+ * length in that summing order. Carbon calls it at trinity/trinity/Particle/Tr2ParticleFluidDragForce.cpp:28.
+ * @param {ArrayLike<number>} a The vector.
+ * @returns {number} The length.
+ */
+export function vector3LengthEst(a)
+{
+    const x = f32(a[0]), y = f32(a[1]), z = f32(a[2]);
+    return f32(Math.sqrt(f32(f32(f32(x * x) + f32(z * z)) + f32(y * y))));
 }
 
 /** `matrixDecompose`'s canonical basis vector and the basis as a matrix for `quaternionRotationMatrix`. */

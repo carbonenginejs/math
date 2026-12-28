@@ -24,8 +24,10 @@ CarbonEngine's `trinity` repository (`TriMath.h`, `TriUtil.h`, `Utilities/Boundi
 
 Where Carbon's maths calls DirectXMath, the port reproduces those routines lane by lane, among them the oriented-box
 separating-axis test and the vector permutes in `src/boundingBox.js`, and the vector routines `boundingSphere.js`,
-`quaternion.js`, `triMath.js` and `triUtil.js` follow. `src/directXMath.js` ports `XMVector3Rotate`, which
-Carbon's cmf transforms call.
+`quaternion.js`, `triMath.js` and `triUtil.js` follow. `src/directXMath.js` ports the routines Carbon's code calls
+directly, which `Vector3.directX`, `Quaternion.directX` and `Matrix.directX` expose: `XMVector3Rotate`,
+`XMVector3LengthEst`, `XMQuaternionRotationMatrix`, `XMMatrixLookAtLH`, `XMMatrixPerspectiveRH` and
+`XMMatrixDecompose`.
 
 - Project: <https://github.com/microsoft/DirectXMath>
 - Copyright (c) Microsoft Corporation.

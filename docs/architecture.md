@@ -25,7 +25,7 @@ that needs it. It imports nothing but its own modules.
 | `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`), and ours: the format readers' four-angle frame helpers (`packFrames`, `decodeFrame`, `unpackMesh`) |
 | `geometry` | ours; `trinity/Utilities/GeometryUtils.h` | the format readers' mesh helpers: face normals, generated normals, tangents and binormals, bounds; Carbon's ray and triangle test, `intersectTri` |
 | `Matrix3` | ours | a 3x3 matrix, which Carbon's maths has none of, with gl-matrix's `mat3` operations in Carbon's order |
-| `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `vector3Rotate`, `quaternionRotationMatrix`, `matrixLookAtLH`, `matrixPerspectiveRH`, `matrixDecompose` |
+| `Vector3.directX`, `Quaternion.directX`, `Matrix.directX` | DirectXMath | the DirectXMath routines Carbon calls directly, on the type they act on: `Vector3.directX.rotate` and `lengthEst`, `Quaternion.directX.fromMatrix`, `Matrix.directX.lookAtLH`, `perspectiveRH` and `decompose`. Their bodies and the `XM_` constants live in `directXMath.js`, which the barrel does not export |
 | `initialize` | ours | `initializeMath`, which selects the precision once |
 | `random` | the C++ standard library | `random.mt19937( seed )` and `random.minstdRand( seed )`, callable `std::mt19937` and `std::minstd_rand` engines; `random.createMinStdRandom( seed )`, the floats in [0, 1) Carbon draws from a `std::minstd_rand`; and `random.randomDevice()` |
 

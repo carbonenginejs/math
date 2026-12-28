@@ -10,6 +10,7 @@
 
 import * as scalar from "./scalar.js";
 import { allocView, freeView } from "./pool.js";
+import { vector3LengthEst, vector3Rotate } from "./directXMath.js";
 import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
 
 /**
@@ -454,19 +455,6 @@ export class Vector3
     } // Tr2ShLightingManager.cpp:385
 
     /**
-     * DirectXMath: XMVector3LengthEst, its SSE path (Inc/DirectXMathVector.inl): the float squares summed
-     * (x + z) + y, then a square root. That path takes no reciprocal-root estimate, so the result is the float
-     * length in that summing order. Carbon calls it at trinity/trinity/Particle/Tr2ParticleFluidDragForce.cpp:28.
-     * @param {vector3} a
-     * @returns {number} The length.
-     */
-    static lengthEstSse(a)
-    {
-        const x = f32(a[0]), y = f32(a[1]), z = f32(a[2]);
-        return f32(Math.sqrt(f32(f32(f32(x * x) + f32(z * z)) + f32(y * y))));
-    }
-
-    /**
      * Ours: gl-matrix's `vec3.divide`, for consumers: a / b component-wise.
      * Modelled on: Vector2::operator/( const Vector2& ) (math/include/Vector2_inline.h:122); Carbon's Vector3 has
      * none.
@@ -750,6 +738,13 @@ export class Vector3
         }
         return a;
     }
+
+    /**
+     * The DirectXMath routines Carbon calls directly on a vector, where Carbon's own maths gives a different result:
+     * `rotate` is XMVector3Rotate and `lengthEst` is XMVector3LengthEst (see `directXMath.js`).
+     * @type {{rotate: typeof vector3Rotate, lengthEst: typeof vector3LengthEst}}
+     */
+    static directX = { rotate: vector3Rotate, lengthEst: vector3LengthEst };
 
     /**
      * Ours: the unit X axis. Shared: do not write to it.

@@ -362,13 +362,13 @@ test("maxComponent is MaxVectorComponent, std::max nested", () =>
     assert.equal(Vector3.maxComponent(Vector3.fromValues(1, 5, NaN)), 5);
 });
 
-test("lengthEstSse sums the float squares (x + z) + y", () =>
+test("directX.lengthEst sums the float squares (x + z) + y", () =>
 {
-    assert.equal(Vector3.lengthEstSse(Vector3.fromValues(3, 4, 12)), 13);
+    assert.equal(Vector3.directX.lengthEst(Vector3.fromValues(3, 4, 12)), 13);
     const a = Vector3.fromValues(0.1, 1e-5, 0.7);
     const x = f32(a[0] * a[0]), y = f32(a[1] * a[1]), z = f32(a[2] * a[2]);
-    assert.equal(Vector3.lengthEstSse(a), f32(Math.sqrt(f32(f32(x + z) + y))));
-    expectFloatEq(Vector3.length(a), Vector3.lengthEstSse(a));
+    assert.equal(Vector3.directX.lengthEst(a), f32(Math.sqrt(f32(f32(x + z) + y))));
+    expectFloatEq(Vector3.length(a), Vector3.directX.lengthEst(a));
 });
 
 test("divide, inverse, ceil, floor and round, as gl-matrix's", () =>
