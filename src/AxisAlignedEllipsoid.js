@@ -92,6 +92,9 @@ export class AxisAlignedEllipsoid
 
     /**
      * Grows the ellipsoid in place to include a point (mutates e, as Carbon mutates the receiver)  // AxisAlignedEllipsoid_inline.h:59
+     * Fix (AxisAlignedEllipsoid_inline.h:66-67; Carbon known defect CE-371): Carbon shrinks the ellipsoid's box with
+     * AxisAlignedBox::Scale, which multiplies min and max (AxisAlignedBox_inline.h:154-162), so the box shrinks about
+     * the origin and an off-centre ellipsoid drifts toward it; ours shrinks the box about the ellipsoid's centre.
      * @param {axisAlignedEllipsoid} e
      * @param {Float32Array} point - vec3
      * @returns {axisAlignedEllipsoid}
@@ -103,9 +106,15 @@ export class AxisAlignedEllipsoid
             return e;
         }
 
-        const box = AxisAlignedBox.fromEllipsoid(scratchBox, e);
-        // scale it down so it is the biggest box that can be fitted within the ellipsoid
-        AxisAlignedBox.scale(box, ONE_OVER_SQRT_THREE);
+        // the biggest box that can be fitted within the ellipsoid
+        // Fix (AxisAlignedEllipsoid_inline.h:66-67; Carbon known defect CE-371): Carbon scales the box about the origin.
+        const box = scratchBox;
+        box[0] = e[3] - e[0] * ONE_OVER_SQRT_THREE;
+        box[1] = e[4] - e[1] * ONE_OVER_SQRT_THREE;
+        box[2] = e[5] - e[2] * ONE_OVER_SQRT_THREE;
+        box[3] = e[3] + e[0] * ONE_OVER_SQRT_THREE;
+        box[4] = e[4] + e[1] * ONE_OVER_SQRT_THREE;
+        box[5] = e[5] + e[2] * ONE_OVER_SQRT_THREE;
         AxisAlignedBox.includePoint(box, point);
 
         // Scale up the box dimensions with sqrt(3) (because the ratio of box volume to ellipsoid

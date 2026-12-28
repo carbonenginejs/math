@@ -135,6 +135,30 @@ describe("AxisAlignedEllipsoid", () =>
         }
     });
 
+    it("includePoint shrinks the inner box about the ellipsoid's centre, not the origin (CE-371)", () =>
+    {
+        const kernels = [AxisAlignedEllipsoid.includePoint, axisAlignedEllipsoidFloat32.includePoint];
+        for (const includePoint of kernels)
+        {
+            // centre (10,20,30): the inner box is [9..11], [19..21], [29..31]; the point (13,20,30) gives x [9..13].
+            // Carbon's origin scale gives the inner box x [5.196..6.928] and so x [5.196..13]
+            // (AxisAlignedEllipsoid_inline.h:66-67).
+            const e = AxisAlignedEllipsoid.fromCenterRadii([10, 20, 30], [SQRT3, SQRT3, SQRT3]);
+            assert.equal(includePoint(e, new Float32Array([13, 20, 30])), e);
+            closeTo(2 * SQRT3, e[0], 1e-5);
+            closeTo(SQRT3, e[1], 1e-5);
+            closeTo(SQRT3, e[2], 1e-5);
+            closeTo(11, e[3], 1e-5);
+            closeTo(20, e[4], 1e-5);
+            closeTo(30, e[5], 1e-5);
+
+            // a point already inside leaves an off-centre ellipsoid alone
+            const before = Array.from(e);
+            includePoint(e, new Float32Array([11, 20.5, 30]));
+            assert.deepEqual(Array.from(e), before);
+        }
+    });
+
     it("includeSphere on an off-centre ellipsoid takes the same fixed path", () =>
     {
         const e = AxisAlignedEllipsoid.fromCenterRadii([10, 0, 0], [SQRT3, SQRT3, SQRT3]);
