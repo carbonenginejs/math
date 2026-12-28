@@ -27,11 +27,20 @@ Patent: none found for the method; US 6704694, granted 2004, also computes a seg
 expired (searched 2026-12-29).
 - `src/Ray.js`, `squaredDistanceToSegment`: the closest points of two segments, with the ray's end unbounded.
 
+**Ericson 2004, closest point on a triangle.** Christer Ericson, *Real-Time Collision Detection*, Morgan Kaufmann,
+2004, §5.1.5, "Closest Point on Triangle to Point". ISBN 978-1-55860-732-3
+- `src/geometry.js`, `closestPointOnTriangle`: the Voronoi-region test, by way of Carbon.
+
 **Gottschalk et al. 1996.** S. Gottschalk, M. C. Lin, D. Manocha, "OBBTree: A Hierarchical Structure for Rapid
 Interference Detection", *SIGGRAPH '96*, 1996. doi:10.1145/237170.237244
 Patent: none found (searched 2026-12-25).
 - `src/boundingBox.js`, `intersectOrientedBoxOrientedBox`: the separating-axis test over fifteen axes. Likely, by way
   of DirectXMath.
+
+**Kay and Kajiya 1986.** Timothy L. Kay, James T. Kajiya, "Ray Tracing Complex Scenes", *SIGGRAPH '86*, Computer
+Graphics 20(4):269-278, 1986. doi:10.1145/15886.15916
+Patent: none found (searched 2026-12-29).
+- `src/BoxShape.js`, `intersectLine`: the three slabs, by way of Carbon, which names the paper.
 
 **Marsaglia 1972.** George Marsaglia, "Choosing a Point from the Surface of a Sphere", *The Annals of Mathematical
 Statistics* 43(2):645-646, 1972. doi:10.1214/aoms/1177692644
