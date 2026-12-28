@@ -137,6 +137,61 @@ export class Plane
     
 
     /**
+     * Ours: the plane through a point with a given normal, as DirectXMath's `XMPlaneFromPointNormal`: (a, b, c) is
+     * the normal as given, not normalized, and d = -(normal . point), so that `dotCoord` is 0 on the plane, Carbon's
+     * a*x + b*y + c*z + d = 0. Destiny's `Planed` (destiny/src/Plane.cpp:8) stores the other sign, d = point .
+     * normal.
+     * @meta.cjs
+     * @param {plane} out
+     * @param {Float32Array} point - vec3 on the plane
+     * @param {Float32Array} normal - vec3
+     * @returns {plane} out
+     */
+    static fromPointNormal(out, point, normal)
+    {
+        const nx = normal[0], ny = normal[1], nz = normal[2];
+        out[3] = -(nx * point[0] + ny * point[1] + nz * point[2]);
+        out[0] = nx;
+        out[1] = ny;
+        out[2] = nz;
+        return out;
+    }
+
+    /**
+     * Ours: the plane through three points, as DirectXMath's `XMPlaneFromPoints`: the normal is the unit vector
+     * along (b - a) x (c - a) and d = -(normal . a). Points in one line have no plane and give all zeros, as
+     * normalizing a zero vector gives zeros.
+     * @meta.cjs
+     * @param {plane} out
+     * @param {Float32Array} a - vec3
+     * @param {Float32Array} b - vec3
+     * @param {Float32Array} c - vec3
+     * @returns {plane} out
+     */
+    static fromPoints(out, a, b, c)
+    {
+        const ax = a[0], ay = a[1], az = a[2];
+        const abx = b[0] - ax, aby = b[1] - ay, abz = b[2] - az;
+        const acx = c[0] - ax, acy = c[1] - ay, acz = c[2] - az;
+        let nx = aby * acz - abz * acy;
+        let ny = abz * acx - abx * acz;
+        let nz = abx * acy - aby * acx;
+        let length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (length > 0.0)
+        {
+            length = 1.0 / length;
+        }
+        nx *= length;
+        ny *= length;
+        nz *= length;
+        out[0] = nx;
+        out[1] = ny;
+        out[2] = nz;
+        out[3] = -(nx * ax + ny * ay + nz * az);
+        return out;
+    }
+
+    /**
      * Intersects a line (v1,v2) with the plane; returns Carbon's pair.first, writes pair.second to outPoint  // Plane_inline.h:88
      * On a parallel line returns false and writes (0,0,0), exactly as Carbon does.
      * @param {Float32Array} outPoint - vec3 receiving the intersection point

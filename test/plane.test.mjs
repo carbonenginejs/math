@@ -150,3 +150,54 @@ describe("Plane", () =>
     });
 
 });
+
+// Ours: DirectXMath's XMPlaneFromPointNormal and XMPlaneFromPoints
+describe("Plane.fromPointNormal and fromPoints", () =>
+{
+    // The plane's floats, a negative zero read as zero.
+    const values = (plane) => Array.from(plane, (value) => value + 0);
+
+    it("fromPointNormal: d = -(normal . point), the normal as given", () =>
+    {
+        const out = Plane.create();
+        assert.equal(Plane.fromPointNormal(out, [ 1, 2, 3 ], [ 0, 2, 0 ]), out);
+        assert.deepEqual(values(out), [ 0, 2, 0, -4 ]);
+        // Carbon's a*x + b*y + c*z + d = 0: the point and any other on the plane give 0
+        assert.equal(Plane.dotCoord(out, [ 1, 2, 3 ]), 0);
+        assert.equal(Plane.dotCoord(out, [ -7, 2, 40 ]), 0);
+        // the normal's side is positive
+        assert.ok(Plane.dotCoord(out, [ 1, 3, 3 ]) > 0);
+        assert.ok(Plane.dotCoord(out, [ 1, 1, 3 ]) < 0);
+        // through the origin
+        assert.deepEqual(values(Plane.fromPointNormal(Plane.create(), [ 0, 0, 0 ], [ 1, 0, 0 ])), [ 1, 0, 0, 0 ]);
+        // a zero normal gives the zero plane
+        assert.deepEqual(values(Plane.fromPointNormal(Plane.create(), [ 1, 2, 3 ], [ 0, 0, 0 ])), [ 0, 0, 0, 0 ]);
+    });
+
+    it("fromPoints: the unit normal along (b - a) x (c - a)", () =>
+    {
+        const a = [ 0, 0, 1 ], b = [ 1, 0, 1 ], c = [ 0, 1, 1 ];
+        const out = Plane.create();
+        assert.equal(Plane.fromPoints(out, a, b, c), out);
+        assert.deepEqual(values(out), [ 0, 0, 1, -1 ]);
+        // the other winding turns the plane over
+        assert.deepEqual(values(Plane.fromPoints(Plane.create(), a, c, b)), [ 0, 0, -1, 1 ]);
+
+        // far-apart points still give a unit normal, and all three lie on the plane
+        const p = [ 3, -2, 5 ], q = [ 13, 4, -1 ], r = [ -6, 9, 2 ];
+        Plane.fromPoints(out, p, q, r);
+        closeTo(1, Math.hypot(out[0], out[1], out[2]));
+        assert.ok(Math.abs(Plane.dotCoord(out, p)) < 1e-5);
+        assert.ok(Math.abs(Plane.dotCoord(out, q)) < 1e-5);
+        assert.ok(Math.abs(Plane.dotCoord(out, r)) < 1e-5);
+        // the same plane as fromPointNormal builds from its normal
+        const same = Plane.fromPointNormal(Plane.create(), q, out);
+        for (let i = 0; i < 4; i++) closeTo(out[i], same[i]);
+    });
+
+    it("fromPoints: points in one line have no plane and give zeros", () =>
+    {
+        assert.deepEqual(values(Plane.fromPoints(Plane.fromValues(9, 9, 9, 9), [ 0, 0, 0 ], [ 1, 1, 1 ], [ 2, 2, 2 ])), [ 0, 0, 0, 0 ]);
+        assert.deepEqual(values(Plane.fromPoints(Plane.fromValues(9, 9, 9, 9), [ 1, 2, 3 ], [ 1, 2, 3 ], [ 1, 2, 3 ])), [ 0, 0, 0, 0 ]);
+    });
+});
