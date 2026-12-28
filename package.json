@@ -42,6 +42,7 @@
     "./boundingSphere": "./src/boundingSphere.js",
     "./tangents": "./src/tangents.js",
     "./geometry": "./src/geometry.js",
+    "./polynomial": "./src/polynomial.js",
     "./directXMath": "./src/directXMath.js",
     "./random": "./src/random.js",
     "./initialize": "./src/initialize.js"

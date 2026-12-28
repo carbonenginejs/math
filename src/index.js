@@ -36,5 +36,6 @@ export * as boundingBox from "./boundingBox.js";
 export * as boundingSphere from "./boundingSphere.js";
 export * as tangents from "./tangents.js";
 export * as geometry from "./geometry.js";
+export * as polynomial from "./polynomial.js";
 
 export { initializeMath } from "./initialize.js";
