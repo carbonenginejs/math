@@ -1237,7 +1237,10 @@ export class Matrix
 
     /**
      * Carbon: Transform( const Vector3& point, const Matrix& transform ) (math/include/Matrix_inline.h:599)
-     * Point transform with an implicit w of 1; Carbon's w is the plain column sum, ported as is.
+     * Point transform with an implicit w of 1.
+     * Fix (Matrix_inline.h:599-606; Carbon known defect CE-508): Carbon's w is the plain sum of the fourth column,
+     * with no point term, which is right only for an affine matrix. Here w is x * _14 + y * _24 + z * _34 + _44, the
+     * same for every affine matrix and right for a projection.
      * @param {Float32Array} out - receiving vec4 (may alias point or the matrix)
      * @param {Float32Array} point - 3 floats
      * @param {matrix} m
@@ -1249,7 +1252,7 @@ export class Matrix
         const result0 = x * m[0] + y * m[4] + z * m[8] + m[12];
         const result1 = x * m[1] + y * m[5] + z * m[9] + m[13];
         const result2 = x * m[2] + y * m[6] + z * m[10] + m[14];
-        const result3 = m[3] + m[7] + m[11] + m[15];
+        const result3 = x * m[3] + y * m[7] + z * m[11] + m[15];
         out[0] = result0;
         out[1] = result1;
         out[2] = result2;

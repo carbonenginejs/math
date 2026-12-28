@@ -329,12 +329,12 @@ function transform(out, point, m)
         const result0 = f(f(f(f(x * m[0]) + f(y * m[4])) + f(z * m[8])) + m[12]);
         const result1 = f(f(f(f(x * m[1]) + f(y * m[5])) + f(z * m[9])) + m[13]);
         const result2 = f(f(f(f(x * m[2]) + f(y * m[6])) + f(z * m[10])) + m[14]);
-        const result3 = f(f(f(m[3] + m[7]) + m[11]) + m[15]);
+        const result3 = f(f(f(f(x * m[3]) + f(y * m[7])) + f(z * m[11])) + m[15]);
         out[0] = result0;
         out[1] = result1;
         out[2] = result2;
         out[3] = result3;
-    } // Matrix_inline.h:599 (w is the plain column sum, as C++)
+    } // Matrix_inline.h:599; Fix (Carbon known defect CE-508): w takes the point, where Carbon sums the column
     else
     {
         const result0 = f(f(f(x * m[0]) + f(y * m[4])) + m[12]);

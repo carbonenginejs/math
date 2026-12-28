@@ -850,3 +850,23 @@ describe("Matrix: scaleBefore and rotateAxisAngleBefore", () =>
         assert.deepStrictEqual(Matrix.rotateAxisAngleBeforeDegrees(m16(), axis, 37, someMatrix()), Matrix.rotateAxisAngleBefore(m16(), axis, 37 * Math.PI / 180, someMatrix()));
     });
 });
+
+test("transformVector3 takes w from the point, fixing CE-508", () =>
+{
+    const point = new Float32Array([ 1, 2, 3 ]);
+
+    // An affine matrix: w is 1, as Carbon's column sum also gives.
+    const affine = Matrix.create();
+    affine[12] = 4;
+    affine[13] = 5;
+    affine[14] = 6;
+    const a = Matrix.transformVector3(new Float32Array(4), point, affine);
+    assert.deepStrictEqual(Array.from(a), [ 5, 7, 9, 1 ]);
+
+    // A projection: w is the point's z (row-vector _34 = 1, _44 = 0), not the column sum 1.
+    const projection = Matrix.create();
+    projection[11] = 1;
+    projection[15] = 0;
+    const p = Matrix.transformVector3(new Float32Array(4), point, projection);
+    assert.equal(p[3], 3);
+});
