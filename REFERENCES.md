@@ -21,11 +21,22 @@ Geometric Design*, Academic Press, 1974:317-326. doi:10.1016/B978-0-12-079050-0.
 Patent: none found (searched 2026-12-25).
 - `src/scalar.js`, `cubicInterpolate`, by way of Carbon.
 
+**Ericson 2004.** Christer Ericson, *Real-Time Collision Detection*, Morgan Kaufmann, 2004, §5.1.9, "Closest Points
+of Two Line Segments". ISBN 978-1-55860-732-3
+Patent: none found for the method; US 6704694, granted 2004, also computes a segment-to-segment distance and has
+expired (searched 2026-12-29).
+- `src/Ray.js`, `squaredDistanceToSegment`: the closest points of two segments, with the ray's end unbounded.
+
 **Gottschalk et al. 1996.** S. Gottschalk, M. C. Lin, D. Manocha, "OBBTree: A Hierarchical Structure for Rapid
 Interference Detection", *SIGGRAPH '96*, 1996. doi:10.1145/237170.237244
 Patent: none found (searched 2026-12-25).
 - `src/boundingBox.js`, `intersectOrientedBoxOrientedBox`: the separating-axis test over fifteen axes. Likely, by way
   of DirectXMath.
+
+**Marsaglia 1972.** George Marsaglia, "Choosing a Point from the Surface of a Sphere", *The Annals of Mathematical
+Statistics* 43(2):645-646, 1972. doi:10.1214/aoms/1177692644
+Patent: none found (searched 2026-12-29).
+- `src/Vector4.js`, `random`: the two-disc rejection method, as gl-matrix's `vec4.random`.
 
 **Matsumoto and Nishimura 1998.** Makoto Matsumoto, Takuji Nishimura, "Mersenne Twister: A 623-Dimensionally
 Equidistributed Uniform Pseudo-Random Number Generator", *ACM Transactions on Modeling and Computer Simulation*
@@ -44,6 +55,11 @@ Recipes in C*, 2nd ed., Cambridge University Press, 1992, §7.1 (the constants 7
 `jran`).
 Patent: none found (searched 2026-12-25).
 - `src/scalar.js`, the TriRand linear congruential generator, by way of Carbon. Likely.
+
+**Shoemake 1992.** Ken Shoemake, "Uniform Random Rotations", *Graphics Gems III*, ed. David Kirk, Academic Press,
+1992:124-132.
+Patent: none found (searched 2026-12-29).
+- `src/Quaternion.js`, `random`: three uniform draws, as gl-matrix's `quat.random`.
 
 **Welzl 1991.** Emo Welzl, "Smallest enclosing disks (balls and ellipsoids)", *New Results and New Trends in Computer
 Science*, LNCS 555:359-370, 1991. doi:10.1007/BFb0038202

@@ -531,7 +531,7 @@ export class Vector4
      * @param {vector4} out
      * @param {number} [scale=1] The vector's length.
      * @returns {vector4} out
-     * @see Marsaglia 1972, Choosing a Point from the Surface of a Sphere
+     * @see Marsaglia 1972, Choosing a Point from the Surface of a Sphere (REFERENCES.md)
      */
     static random(out, scale = 1)
     {

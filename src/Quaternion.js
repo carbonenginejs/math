@@ -1223,7 +1223,7 @@ export class Quaternion
      * @meta.cjs
      * @param {quaternion} out
      * @returns {quaternion} out
-     * @see Shoemake 1992, Uniform Random Rotations
+     * @see Shoemake 1992, Uniform Random Rotations (REFERENCES.md)
      */
     static random(out)
     {
