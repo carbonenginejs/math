@@ -597,6 +597,65 @@ export function wrapAngleDegrees(degrees)
 }
 
 /**
+ * Carbon: Modulo2pi (destiny/src/Ball.cpp:777-807)
+ * Brings two angles to within a turn of 0 and then b one turn nearer a, in double: each is reduced by `fmod` with
+ * 2 * PI, keeping its sign, and then of b, b + 2PI and b - 2PI the nearest to a wins. b loses its ties: exactly
+ * half a turn from a, it moves to the other side. b moves one turn at most, so two angles of opposite sign, which
+ * can be up to two turns apart after the reduction, can stay more than half a turn apart.
+ * Adapted: Carbon's `double& a, double& b` are one caller-owned array, since JS has no double references.
+ * @param {Float64Array|number[]} out Receives [ a, b ] wrapped.
+ * @param {number} a The angle b is brought near, in radians.
+ * @param {number} b The angle that moves, in radians.
+ * @returns {Float64Array|number[]} out
+ */
+export function wrapAngleNear(out, a, b)
+{
+    b %= _2PI_;
+    a %= _2PI_;
+    out[0] = a;
+
+    if (Math.abs(b - a) < Math.abs(b + _2PI_ - a))
+    {
+        // Unchanged values are fine
+        out[1] = Math.abs(b - a) < Math.abs(b - _2PI_ - a) ? b : b - _2PI_;
+    }
+    else
+    {
+        out[1] = Math.abs(b + _2PI_ - a) < Math.abs(b - _2PI_ - a) ? b + _2PI_ : b - _2PI_;
+    }
+    return out;
+} // Ball.cpp:777
+
+/** Carbon: _2PI_ (destiny/src/Ball.cpp:16) */
+const _2PI_ = 6.2831853071795862;
+
+/**
+ * Ours: `wrapAngleNear` with the angles in degrees: each reduced to within 360 of 0, then b moved by 360 if that
+ * brings it nearer a, with the same ties.
+ * @meta.cjs
+ * @param {Float64Array|number[]} out Receives [ a, b ] wrapped.
+ * @param {number} a The angle b is brought near, in degrees.
+ * @param {number} b The angle that moves, in degrees.
+ * @returns {Float64Array|number[]} out
+ */
+export function wrapAngleNearDegrees(out, a, b)
+{
+    b %= 360;
+    a %= 360;
+    out[0] = a;
+
+    if (Math.abs(b - a) < Math.abs(b + 360 - a))
+    {
+        out[1] = Math.abs(b - a) < Math.abs(b - 360 - a) ? b : b - 360;
+    }
+    else
+    {
+        out[1] = Math.abs(b + 360 - a) < Math.abs(b - 360 - a) ? b + 360 : b - 360;
+    }
+    return out;
+}
+
+/**
  * Ours: x carried from the range [a0, a1] to the range [b0, b1], linearly and without clamping (three.js's
  * `mapLinear`).
  * @meta.cjs

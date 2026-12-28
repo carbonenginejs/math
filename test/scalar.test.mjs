@@ -162,3 +162,114 @@ describe("scalar ports", () =>
         closeTo(scalar.hermiteDerivative(0, 2, 8, 2, 1.3, 4), 2, 1e-6);
     });
 });
+
+describe("scalar.wrapAngleNear, Destiny's Modulo2pi", () =>
+{
+    const TWO_PI = 6.2831853071795862;
+    // Modulo2pi as Carbon writes it (destiny/src/Ball.cpp:777-807), with its ABS macro
+    const ABS = (x) => x < 0.0 ? -x : x;
+    const modulo2pi = (a, b) =>
+    {
+        b = b % TWO_PI;
+        a = a % TWO_PI;
+        if (ABS(b - a) < ABS(b + TWO_PI - a))
+        {
+            if (ABS(b - a) < ABS(b - TWO_PI - a)) return [ a, b ];
+            return [ a, b - TWO_PI ];
+        }
+        if (ABS(b + TWO_PI - a) < ABS(b - TWO_PI - a)) return [ a, b + TWO_PI ];
+        return [ a, b - TWO_PI ];
+    };
+
+    test("writes [ a, b ] into the caller's array and returns it", () =>
+    {
+        const out = new Float64Array(2);
+        assert.equal(scalar.wrapAngleNear(out, 0.1, 0.3), out);
+        assert.deepEqual(Array.from(out), [ 0.1, 0.3 ]);
+    });
+
+    test("brings b across the turn to the side nearer a", () =>
+    {
+        const out = [ 0, 0 ];
+        // b just under a turn, a just over 0: b comes down a turn
+        scalar.wrapAngleNear(out, 0.1, 6.2);
+        assert.deepEqual(out, [ 0.1, 6.2 - TWO_PI ]);
+        // the other way: b goes up a turn
+        scalar.wrapAngleNear(out, 6.2, 0.1);
+        assert.deepEqual(out, [ 6.2, 0.1 + TWO_PI ]);
+        scalar.wrapAngleNear(out, -3, 3);
+        assert.deepEqual(out, [ -3, 3 - TWO_PI ]);
+        scalar.wrapAngleNear(out, 3, -3);
+        assert.deepEqual(out, [ 3, -3 + TWO_PI ]);
+    });
+
+    test("reduces both by fmod first, keeping each sign", () =>
+    {
+        const out = [ 0, 0 ];
+        scalar.wrapAngleNear(out, 7, 13);
+        assert.deepEqual(out, [ 7 % TWO_PI, 13 % TWO_PI ]);
+        scalar.wrapAngleNear(out, -7, -13);
+        assert.deepEqual(out, [ -7 % TWO_PI, -13 % TWO_PI ]);
+        // a whole turn is 0
+        scalar.wrapAngleNear(out, TWO_PI, -TWO_PI);
+        assert.ok(Object.is(out[0], 0) && Object.is(out[1], -0));
+    });
+
+    test("ties: b loses them, to b + 2PI or to b - 2PI", () =>
+    {
+        const out = [ 0, 0 ];
+        // b exactly half a turn below a: |b - a| is not less than |b + 2PI - a|, so b + 2PI is taken
+        const half = TWO_PI / 2;
+        scalar.wrapAngleNear(out, half, 0);
+        assert.deepEqual(out, modulo2pi(half, 0));
+        assert.deepEqual(out, [ half, TWO_PI ]);
+        // b exactly half a turn above a: |b - a| is not less than |b - 2PI - a|, so b - 2PI is taken
+        scalar.wrapAngleNear(out, 0, half);
+        assert.deepEqual(out, modulo2pi(0, half));
+        assert.deepEqual(out, [ 0, half - TWO_PI ]);
+    });
+
+    test("agrees with Modulo2pi as Carbon writes it across signs and several turns", () =>
+    {
+        const out = new Float64Array(2);
+        for (let a = -14; a <= 14; a += 0.37)
+        {
+            for (let b = -14; b <= 14; b += 0.41)
+            {
+                scalar.wrapAngleNear(out, a, b);
+                assert.deepEqual(Array.from(out), modulo2pi(a, b), `${a}, ${b}`);
+            }
+        }
+    });
+
+    test("b moves one turn at most, so angles of opposite sign can stay more than half a turn apart", () =>
+    {
+        const out = [ 0, 0 ];
+        scalar.wrapAngleNear(out, -6, 6);
+        assert.deepEqual(out, [ -6, 6 - TWO_PI ]);
+        assert.ok(Math.abs(out[1] - out[0]) > Math.PI);
+    });
+
+    test("NaN and infinities go the way Carbon's comparisons send them", () =>
+    {
+        const out = [ 0, 0 ];
+        scalar.wrapAngleNear(out, NaN, 1);
+        assert.ok(Number.isNaN(out[0]));
+        assert.equal(out[1], 1 - TWO_PI);
+        scalar.wrapAngleNear(out, 1, Infinity);
+        assert.equal(out[0], 1);
+        assert.ok(Number.isNaN(out[1]));
+    });
+
+    test("wrapAngleNearDegrees is the same with 360", () =>
+    {
+        const out = new Float64Array(2);
+        assert.equal(scalar.wrapAngleNearDegrees(out, 10, 350), out);
+        assert.deepEqual(Array.from(out), [ 10, -10 ]);
+        assert.deepEqual(Array.from(scalar.wrapAngleNearDegrees(out, 350, 10)), [ 350, 370 ]);
+        assert.deepEqual(Array.from(scalar.wrapAngleNearDegrees(out, 370, -730)), [ 10, -10 ]);
+        assert.deepEqual(Array.from(scalar.wrapAngleNearDegrees(out, 180, 0)), [ 180, 360 ]);
+        assert.deepEqual(Array.from(scalar.wrapAngleNearDegrees(out, 0, 180)), [ 0, -180 ]);
+        assert.deepEqual(Array.from(scalar.wrapAngleNearDegrees(out, 45, 90)), [ 45, 90 ]);
+    });
+});
