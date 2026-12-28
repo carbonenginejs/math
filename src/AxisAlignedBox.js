@@ -72,6 +72,152 @@ export class AxisAlignedBox
     }
 
     /**
+     * Creates a box from six numbers. Ours: the allocating form of `set`, as gl-matrix's `fromValues`; Carbon builds
+     * one with AxisAlignedBox( Vector3( ... ), Vector3( ... ) ) (AxisAlignedBox_inline.h:18). Replaces the runtime's
+     * `box3.fromValues`.
+     * @meta.cjs
+     * @param {Number} minX
+     * @param {Number} minY
+     * @param {Number} minZ
+     * @param {Number} maxX
+     * @param {Number} maxY
+     * @param {Number} maxZ
+     * @returns {axisAlignedBox}
+     */
+    static fromValues(minX, minY, minZ, maxX, maxY, maxZ)
+    {
+        const out = new Float32Array(6);
+        out[0] = minX;
+        out[1] = minY;
+        out[2] = minZ;
+        out[3] = maxX;
+        out[4] = maxY;
+        out[5] = maxZ;
+        return out;
+    }
+
+    /**
+     * Creates a box copied from a box. Ours, as gl-matrix's `clone`; Carbon copy-constructs. Replaces the runtime's
+     * `box3.clone`.
+     * @meta.cjs
+     * @param {axisAlignedBox} box
+     * @returns {axisAlignedBox}
+     */
+    static clone(box)
+    {
+        const out = new Float32Array(6);
+        out[0] = box[0];
+        out[1] = box[1];
+        out[2] = box[2];
+        out[3] = box[3];
+        out[4] = box[4];
+        out[5] = box[5];
+        return out;
+    }
+
+    /**
+     * Copies a box into out. Ours, as gl-matrix's `copy`; Carbon assigns. Replaces the runtime's `box3.copy`.
+     * @meta.cjs
+     * @param {axisAlignedBox} out
+     * @param {axisAlignedBox} box
+     * @returns {axisAlignedBox} out
+     */
+    static copy(out, box)
+    {
+        out[0] = box[0];
+        out[1] = box[1];
+        out[2] = box[2];
+        out[3] = box[3];
+        out[4] = box[4];
+        out[5] = box[5];
+        return out;
+    }
+
+    /**
+     * Sets a box from six numbers. Ours, as gl-matrix's `set`; Carbon assigns AxisAlignedBox( min, max ). Replaces the
+     * runtime's `box3.set`.
+     * @meta.cjs
+     * @param {axisAlignedBox} out
+     * @param {Number} minX
+     * @param {Number} minY
+     * @param {Number} minZ
+     * @param {Number} maxX
+     * @param {Number} maxY
+     * @param {Number} maxZ
+     * @returns {axisAlignedBox} out
+     */
+    static set(out, minX, minY, minZ, maxX, maxY, maxZ)
+    {
+        out[0] = minX;
+        out[1] = minY;
+        out[2] = minZ;
+        out[3] = maxX;
+        out[4] = maxY;
+        out[5] = maxZ;
+        return out;
+    }
+
+    /**
+     * Sets a box from min and max vec3s. Ours: `fromMinMax` into an existing box, with no allocation. Replaces the
+     * runtime's `box3.fromBounds`.
+     * @meta.cjs
+     * @param {axisAlignedBox} out
+     * @param {Float32Array} min - vec3
+     * @param {Float32Array} max - vec3
+     * @returns {axisAlignedBox} out
+     */
+    static setMinMax(out, min, max)
+    {
+        out[0] = min[0];
+        out[1] = min[1];
+        out[2] = min[2];
+        out[3] = max[0];
+        out[4] = max[1];
+        out[5] = max[2];
+        return out;
+    }
+
+    /**
+     * Sets a box to the default, uninitialized box (min FLT_MAX, max -FLT_MAX). Ours: Carbon assigns a
+     * default-constructed AxisAlignedBox() (AxisAlignedBox_inline.h:12). Replaces the runtime's `box3.empty`.
+     * @meta.cjs
+     * @param {axisAlignedBox} out
+     * @returns {axisAlignedBox} out
+     */
+    static empty(out)
+    {
+        out[0] = FLT_MAX;
+        out[1] = FLT_MAX;
+        out[2] = FLT_MAX;
+        out[3] = -FLT_MAX;
+        out[4] = -FLT_MAX;
+        out[5] = -FLT_MAX;
+        return out;
+    }
+
+    /**
+     * Sets a box around a sphere given as a centre and a radius. Ours: Carbon's
+     * AxisAlignedBox( Sphere( center, radius ) ) (AxisAlignedBox_inline.h:30, Sphere_inline.h:15) in one call, with
+     * no temporary sphere. Replaces the runtime's `box3.fromPositionRadius`.
+     * @meta.cjs
+     * @param {axisAlignedBox} out
+     * @param {Float32Array} center - vec3
+     * @param {Number} radius
+     * @returns {axisAlignedBox} out
+     */
+    static fromCenterRadius(out, center, radius)
+    {
+        const x = center[0], y = center[1], z = center[2];
+        out[0] = x - radius;
+        out[1] = y - radius;
+        out[2] = z - radius;
+        out[3] = x + radius;
+        out[4] = y + radius;
+        out[5] = z + radius;
+        return out;
+    }
+
+    /**
      * Sets a box from a packed sphere Vector4 [x,y,z,w=radius] (AxisAlignedBox(const Vector4&))  // AxisAlignedBox_inline.h:24
      * @param {axisAlignedBox} out
      * @param {Float32Array} packedSphere - vec4
@@ -172,6 +318,73 @@ export class AxisAlignedBox
         outVec3[0] = (box[0] + box[3]) * 0.5;
         outVec3[1] = (box[1] + box[4]) * 0.5;
         outVec3[2] = (box[2] + box[5]) * 0.5;
+        return outVec3;
+    }
+
+    /**
+     * Writes the box's min corner into a vec3. Ours: Carbon reads the public member m_min (AxisAlignedBox.h).
+     * Replaces the runtime's `box3.getMin`.
+     * @meta.cjs
+     * @param {Float32Array} outVec3
+     * @param {axisAlignedBox} box
+     * @returns {Float32Array} outVec3
+     */
+    static getMin(outVec3, box)
+    {
+        outVec3[0] = box[0];
+        outVec3[1] = box[1];
+        outVec3[2] = box[2];
+        return outVec3;
+    }
+
+    /**
+     * Writes the box's max corner into a vec3. Ours: Carbon reads the public member m_max (AxisAlignedBox.h).
+     * Replaces the runtime's `box3.getMax`.
+     * @meta.cjs
+     * @param {Float32Array} outVec3
+     * @param {axisAlignedBox} box
+     * @returns {Float32Array} outVec3
+     */
+    static getMax(outVec3, box)
+    {
+        outVec3[0] = box[3];
+        outVec3[1] = box[4];
+        outVec3[2] = box[5];
+        return outVec3;
+    }
+
+    /**
+     * Half the length of the box's diagonal: the radius Carbon's Sphere( const AxisAlignedBox& ) takes
+     * (Sphere_inline.h:27-31), as a float. Ours: the radius alone, without building the sphere. Like Carbon's
+     * constructor it does not test for an uninitialized box, which the runtime's `box3.radius` it replaces gave 0.
+     * @meta.cjs
+     * @param {axisAlignedBox} box
+     * @returns {Number}
+     */
+    static radius(box)
+    {
+        const dx = box[3] - box[0],
+            dy = box[4] - box[1],
+            dz = box[5] - box[2];
+        return Math.fround(Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.5);
+    }
+
+    /**
+     * Writes the point of the box nearest to a point. Modelled on: ClosestPointToBoundingBox
+     * (trinity/trinity/Utilities/BoundingBox.cpp:748-751), Minimize( Maximize( point, min ), max ), which
+     * `boundingBox.closestPoint` ports for a min/max pair; this is the same selection on a box. Replaces the
+     * runtime's `box3.getClampedPoint`, without its test for an empty box.
+     * @meta.cjs
+     * @param {Float32Array} outVec3 - may alias point
+     * @param {axisAlignedBox} box
+     * @param {Float32Array} point - vec3
+     * @returns {Float32Array} outVec3
+     */
+    static closestPoint(outVec3, box, point)
+    {
+        outVec3[0] = minValue(maxValue(point[0], box[0]), box[3]);
+        outVec3[1] = minValue(maxValue(point[1], box[1]), box[4]);
+        outVec3[2] = minValue(maxValue(point[2], box[2]), box[5]);
         return outVec3;
     }
 

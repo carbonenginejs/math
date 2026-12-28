@@ -241,4 +241,74 @@ describe("AxisAlignedBox", () =>
         assert.deepEqual(Array.from(out2), [5, 5, 5, 0, 0, 0]);
     });
 
+    it("fromValues, clone, copy, set and setMinMax carry the six floats", () =>
+    {
+        const a = AxisAlignedBox.fromValues(-1, -2, -3, 4, 5, 6);
+        assert.ok(a instanceof Float32Array);
+        assert.deepEqual(Array.from(a), [-1, -2, -3, 4, 5, 6]);
+
+        const cloned = AxisAlignedBox.clone(a);
+        assert.notEqual(cloned, a);
+        assert.deepEqual(Array.from(cloned), [-1, -2, -3, 4, 5, 6]);
+
+        const out = AxisAlignedBox.create();
+        assert.equal(AxisAlignedBox.copy(out, a), out);
+        assert.ok(AxisAlignedBox.exactEquals(out, a));
+        assert.equal(AxisAlignedBox.copy(a, a), a);
+        assert.deepEqual(Array.from(a), [-1, -2, -3, 4, 5, 6]);
+
+        assert.equal(AxisAlignedBox.set(out, 1, 2, 3, 7, 8, 9), out);
+        assert.deepEqual(Array.from(out), [1, 2, 3, 7, 8, 9]);
+
+        assert.equal(AxisAlignedBox.setMinMax(out, [0, -1, -2], [3, 4, 5]), out);
+        assert.ok(AxisAlignedBox.exactEquals(out, AxisAlignedBox.fromMinMax([0, -1, -2], [3, 4, 5])));
+
+        // any typed array
+        const doubles = AxisAlignedBox.set(new Float64Array(6), 0.1, 0.2, 0.3, 0.4, 0.5, 0.6);
+        assert.deepEqual(Array.from(doubles), [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+    });
+
+    it("empty resets a box to the default box", () =>
+    {
+        const b = AxisAlignedBox.fromValues(0, 0, 0, 1, 1, 1);
+        assert.equal(AxisAlignedBox.empty(b), b);
+        assert.ok(AxisAlignedBox.exactEquals(b, AxisAlignedBox.create()));
+        assert.equal(AxisAlignedBox.isInitialized(b), false);
+        // and includePoint then starts from the point, as on a new box
+        AxisAlignedBox.includePoint(b, [2, 3, 4]);
+        assert.deepEqual(Array.from(b), [2, 3, 4, 2, 3, 4]);
+    });
+
+    it("fromCenterRadius equals fromSphere of the packed sphere", () =>
+    {
+        const center = new Float32Array([1.5, -2.25, 3.125]);
+        const radius = 0.7;
+        const expected = AxisAlignedBox.fromSphere(AxisAlignedBox.create(), new Float32Array([1.5, -2.25, 3.125, radius]));
+        const out = AxisAlignedBox.fromCenterRadius(AxisAlignedBox.create(), center, Math.fround(radius));
+        assert.ok(AxisAlignedBox.exactEquals(out, expected));
+
+        // out's storage may be the centre's
+        const shared = new Float32Array([1.5, -2.25, 3.125, 0, 0, 0]);
+        AxisAlignedBox.fromCenterRadius(shared, shared, Math.fround(radius));
+        assert.ok(AxisAlignedBox.exactEquals(shared, expected));
+    });
+
+    it("getMin, getMax, radius and closestPoint", () =>
+    {
+        const b = AxisAlignedBox.fromValues(-1, -2, -3, 4, 5, 6);
+        const v = new Float32Array(3);
+        assert.equal(AxisAlignedBox.getMin(v, b), v);
+        assert.deepEqual(Array.from(v), [-1, -2, -3]);
+        assert.deepEqual(Array.from(AxisAlignedBox.getMax(v, b)), [4, 5, 6]);
+
+        // the radius of Carbon's Sphere( box ): Length( max - min ) * 0.5
+        assert.equal(AxisAlignedBox.radius(b), Math.fround(Math.sqrt(25 + 49 + 81) * 0.5));
+
+        assert.deepEqual(Array.from(AxisAlignedBox.closestPoint(v, b, [10, 0, -10])), [4, 0, -3]);
+        assert.deepEqual(Array.from(AxisAlignedBox.closestPoint(v, b, [0, 1, 2])), [0, 1, 2]);
+        const p = new Float32Array([-5, 9, 2]);
+        assert.equal(AxisAlignedBox.closestPoint(p, b, p), p);
+        assert.deepEqual(Array.from(p), [-1, 5, 2]);
+    });
+
 });
