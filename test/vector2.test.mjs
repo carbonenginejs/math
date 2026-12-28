@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vector2 } from "../src/Vector2.js";
+import { lcgRandom01, lcgSeed } from "../src/scalar.js";
 
 const f32 = Math.fround;
 
@@ -269,4 +270,48 @@ test("forEach visits vectors by stride, offset and count, as gl-matrix's", () =>
     const packed = new Float32Array([ 1, 2, 3, 4 ]);
     Vector2.forEach(packed, 0, 0, 0, double, 3);
     assert.deepEqual(Array.from(packed), [ 3, 6, 9, 12 ]);
+});
+
+test("Vector2.random: gl-matrix's vec2.random over scalar.lcgRandom01", () =>
+{
+    lcgSeed(1234);
+    const first = Vector2.random(Vector2.create());
+    // one draw: the angle is lcgRandom01() * 2 * PI
+    lcgSeed(1234);
+    const angle = lcgRandom01() * 2 * Math.PI;
+    assert.deepEqual(Array.from(first), [ f32(Math.cos(angle)), f32(Math.sin(angle)) ]);
+    lcgSeed(1234);
+    assert.deepEqual(Array.from(Vector2.random(Vector2.create())), Array.from(first));
+
+    const out = Vector2.create();
+    let sumX = 0, sumY = 0, sumXX = 0;
+    const count = 4000;
+    for (let i = 0; i < count; i++)
+    {
+        assert.equal(Vector2.random(out, 3), out);
+        assert.ok(Math.abs(Math.hypot(out[0], out[1]) - 3) < 1e-5);
+        sumX += out[0];
+        sumY += out[1];
+        sumXX += out[0] * out[0];
+    }
+    // uniform over the circle: the mean is the centre and x * x averages scale^2 / 2
+    assert.ok(Math.abs(sumX / count) < 0.15);
+    assert.ok(Math.abs(sumY / count) < 0.15);
+    assert.ok(Math.abs(sumXX / count - 4.5) < 0.3);
+});
+
+test("Vector2.barycentric: u and v weight the second and third points", () =>
+{
+    const a = Vector2.fromValues(1, 1), b = Vector2.fromValues(5, 1), c = Vector2.fromValues(1, 9);
+    assert.deepEqual(Array.from(Vector2.barycentric(Vector2.create(), a, b, c, 0, 0)), [ 1, 1 ]);
+    assert.deepEqual(Array.from(Vector2.barycentric(Vector2.create(), a, b, c, 1, 0)), [ 5, 1 ]);
+    assert.deepEqual(Array.from(Vector2.barycentric(Vector2.create(), a, b, c, 0, 1)), [ 1, 9 ]);
+    assert.deepEqual(Array.from(Vector2.barycentric(Vector2.create(), a, b, c, 0.25, 0.5)), [ 2, 5 ]);
+    // outside the triangle it extrapolates
+    assert.deepEqual(Array.from(Vector2.barycentric(Vector2.create(), a, b, c, -1, 0)), [ -3, 1 ]);
+    // a degenerate triangle gives its one point
+    assert.deepEqual(Array.from(Vector2.barycentric(Vector2.create(), a, a, a, 0.3, 0.4)), [ 1, 1 ]);
+    // out may alias an input
+    assert.equal(Vector2.barycentric(c, a, b, c, 0.25, 0.5), c);
+    assert.deepEqual(Array.from(c), [ 2, 5 ]);
 });

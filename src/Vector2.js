@@ -8,7 +8,7 @@
 // `float * Vector2` (:152) is `scale`.
 
 import { allocView, freeView } from "./pool.js";
-import { degreesToRadians, radiansToDegrees } from "./scalar.js";
+import { degreesToRadians, lcgRandom01, radiansToDegrees } from "./scalar.js";
 import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
 
 /**
@@ -536,6 +536,44 @@ export class Vector2
             a[i + 1] = vec[1];
         }
         return a;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec2.random`, for consumers: a vector of the given length in a uniformly random
+     * direction. It draws one number from `scalar.lcgRandom01`, so `scalar.lcgSeed` seeds it.
+     * @meta.cjs
+     * @param {vector2} out
+     * @param {number} [scale=1] The vector's length.
+     * @returns {vector2} out
+     */
+    static random(out, scale = 1)
+    {
+        const r = lcgRandom01() * 2.0 * Math.PI;
+        out[0] = Math.cos(r) * scale;
+        out[1] = Math.sin(r) * scale;
+        return out;
+    }
+
+    /**
+     * Ours: the point a + u * (b - a) + v * (c - a), as DirectXMath's `XMVectorBaryCentric`: u and v weight the
+     * second and third points, as the u and v of `geometry.intersectTri` do.
+     * @meta.cjs
+     * @param {vector2} out - may alias any input
+     * @param {vector2} a The first point, weighted 1 - u - v.
+     * @param {vector2} b The second point, weighted u.
+     * @param {vector2} c The third point, weighted v.
+     * @param {number} u
+     * @param {number} v
+     * @returns {vector2} out
+     */
+    static barycentric(out, a, b, c, u, v)
+    {
+        const ax = a[0], ay = a[1];
+        const x = ax + u * (b[0] - ax) + v * (c[0] - ax);
+        const y = ay + u * (b[1] - ay) + v * (c[1] - ay);
+        out[0] = x;
+        out[1] = y;
+        return out;
     }
 
     /**
