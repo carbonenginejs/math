@@ -2351,6 +2351,73 @@ export class Matrix
     {
         return Matrix.rotateZBefore(out, degreesToRadians(degrees), m);
     }
+
+    /**
+     * Modelled on: TriMatrixTranslate( Matrix* out, const Vector3* v, const Matrix* m ) (TriMath.cpp:622-629) and
+     * ScalingMatrix( const Vector3& ) (math/include/Matrix_inline.h:355)
+     * Ours: scales by v, then transforms by m: ScalingMatrix( v ) * m without the multiply. Carbon has no
+     * TriMatrixScale. gl-matrix's `mat4.scale(out, m, v)`. `scale` multiplies every element by one number.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {Float32Array} v - scaling, 3 floats
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static scaleBefore(out, v, m)
+    {
+        const x = v[0], y = v[1], z = v[2];
+        out[0] = m[0] * x;
+        out[1] = m[1] * x;
+        out[2] = m[2] * x;
+        out[3] = m[3] * x;
+        out[4] = m[4] * y;
+        out[5] = m[5] * y;
+        out[6] = m[6] * y;
+        out[7] = m[7] * y;
+        out[8] = m[8] * z;
+        out[9] = m[9] * z;
+        out[10] = m[10] * z;
+        out[11] = m[11] * z;
+        out[12] = m[12];
+        out[13] = m[13];
+        out[14] = m[14];
+        out[15] = m[15];
+        return out;
+    }
+
+    /**
+     * Modelled on: TriMatrixRotate( Matrix* out, const Quaternion* q, const Matrix* m ) (TriMath.cpp:639-645), with
+     * RotationMatrix( const Vector3& axis, float angle ) (math/include/Matrix_inline.h:388-413)
+     * Ours: rotates about the axis by the angle, then transforms by m: RotationMatrix( axis, angle ) * m.
+     * gl-matrix's `mat4.rotate(out, m, angle, axis)`. The axis is normalized as `fromAxisAngle` does it; a zero
+     * axis gives no null, where gl-matrix returns one. `rotateBefore` takes a quaternion.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {Float32Array} axis - 3 floats
+     * @param {number} angle - radians
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static rotateAxisAngleBefore(out, axis, angle, m)
+    {
+        const { mat4_0 } = scratch;
+        Matrix.fromAxisAngle(mat4_0, axis, angle);
+        return Matrix.multiply(out, mat4_0, m);
+    }
+
+    /**
+     * Ours: `rotateAxisAngleBefore` with the angle in degrees.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {Float32Array} axis - 3 floats
+     * @param {number} degrees
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static rotateAxisAngleBeforeDegrees(out, axis, degrees, m)
+    {
+        return Matrix.rotateAxisAngleBefore(out, axis, degreesToRadians(degrees), m);
+    }
 }
 
 // ---------------------------------------------------------------------------

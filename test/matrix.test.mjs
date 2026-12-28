@@ -804,3 +804,49 @@ describe("Matrix: gl-matrix's operations in Carbon's order", () =>
         for (let i = 0; i < expected.length; ++i) closeTo(actual[i], expected[i], `[${i}]`);
     }
 });
+
+describe("Matrix: scaleBefore and rotateAxisAngleBefore", () =>
+{
+    const v3 = (x, y, z) => new Float32Array([ x, y, z ]);
+    const m16 = () => new Float32Array(16);
+    const unitQ = () => Quaternion.normalize(new Float32Array(4), new Float32Array([ 0.2, -0.4, 0.3, 0.8 ]));
+    const someMatrix = () => Matrix.fromScalingRotationTranslation(m16(), v3(2, 3, 4), unitQ(), v3(5, -6, 7));
+    const near = (expected, actual, tolerance = 1e-5) =>
+    {
+        for (let i = 0; i < 16; ++i) assert.ok(Math.abs(actual[i] - expected[i]) <= tolerance, `[${i}] expected ${expected[i]}, got ${actual[i]}`);
+    };
+
+    test("scaleBefore is ScalingMatrix(v) * m", () =>
+    {
+        // gl-matrix's mat4.scale(out, m, v): the scaling applied first.
+        const v = v3(1.5, -2, 0.25);
+        const scaling = Matrix.fromScaling(m16(), v);
+        const out = Matrix.scaleBefore(m16().fill(9), v, someMatrix());
+        near(Matrix.multiply(m16(), scaling, someMatrix()), out);
+        // The scaling comes first, so m's translation row stands.
+        assert.deepStrictEqual([ out[12], out[13], out[14], out[15] ], [ 5, -6, 7, 1 ]);
+        // Negative control: m * S scales the translation.
+        const swapped = Matrix.multiply(m16(), someMatrix(), scaling);
+        assert.ok(Math.abs(swapped[12] - out[12]) > 1);
+        const m = someMatrix();
+        assert.deepStrictEqual(Matrix.scaleBefore(m, v, m), out);
+    });
+
+    test("rotateAxisAngleBefore is RotationMatrix(axis, angle) * m, the axis normalized", () =>
+    {
+        // gl-matrix's mat4.rotate(out, m, angle, axis): the rotation applied first.
+        const axis = v3(0.3, -0.5, 0.8);
+        const rotation = Matrix.fromAxisAngle(m16(), axis, 0.7);
+        const out = Matrix.rotateAxisAngleBefore(m16().fill(9), axis, 0.7, someMatrix());
+        near(Matrix.multiply(m16(), rotation, someMatrix()), out);
+        assert.deepStrictEqual([ out[12], out[13], out[14] ], [ 5, -6, 7 ]);
+        // Negative control: m * R turns the translation.
+        const swapped = Matrix.multiply(m16(), someMatrix(), rotation);
+        assert.ok(Math.abs(swapped[12] - out[12]) + Math.abs(swapped[13] - out[13]) + Math.abs(swapped[14] - out[14]) > 1);
+        // About Z it is rotateZBefore.
+        near(Matrix.rotateZBefore(m16(), 0.7, someMatrix()), Matrix.rotateAxisAngleBefore(m16(), v3(0, 0, 3), 0.7, someMatrix()));
+        const m = someMatrix();
+        assert.deepStrictEqual(Matrix.rotateAxisAngleBefore(m, axis, 0.7, m), out);
+        assert.deepStrictEqual(Matrix.rotateAxisAngleBeforeDegrees(m16(), axis, 37, someMatrix()), Matrix.rotateAxisAngleBefore(m16(), axis, 37 * Math.PI / 180, someMatrix()));
+    });
+});
