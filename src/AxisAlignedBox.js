@@ -465,18 +465,21 @@ export class AxisAlignedBox
     }
 
     /**
-     * Box-box intersection test  // AxisAlignedBox_inline.h:122
-     * Bug (AxisAlignedBox_inline.h:122-126; Carbon known defect CE-478): the comparisons are inverted, so two
-     * overlapping boxes report false, and Intersection() (inline.h:184), which consumes this, returns an empty box
-     * for them. Reproduced as Carbon has it.
+     * Carbon: AxisAlignedBox::Intersects (math/include/AxisAlignedBox_inline.h:122-126)
+     * Box-box intersection test. Boxes that touch intersect; an uninitialized box intersects nothing.
+     * Fix (AxisAlignedBox_inline.h:122-126; Carbon known defect CE-478): Carbon's comparisons are inverted,
+     * `m_max > other.m_min` and `m_min < other.m_max` where it means `<` and `>`, so overlapping boxes report
+     * false and Intersection() (inline.h:184), which consumes this, returns an empty box for them. We test that
+     * neither box lies wholly past the other on any axis, as IntersectAxisAlignedBoxAxisAlignedBox does
+     * (trinity/trinity/Utilities/BoundingBox.cpp:268-280).
      * @param {axisAlignedBox} a
      * @param {axisAlignedBox} b
-     * @returns {Boolean}
+     * @returns {Boolean} True when the boxes overlap or touch.
      */
     static intersectsBox(a, b)
     {
-        return !(a[3] > b[0] || a[4] > b[1] || a[5] > b[2] ||
-            a[0] < b[3] || a[1] < b[4] || a[2] < b[5]);
+        return !(a[3] < b[0] || a[4] < b[1] || a[5] < b[2] ||
+            a[0] > b[3] || a[1] > b[4] || a[2] > b[5]);
     }
 
     /**
@@ -633,9 +636,14 @@ export class AxisAlignedBox
      * Ported literally: uninitialized box returns false without writing outIntersection;
      * a degenerate point box writes m_min and compares the normalized direction with
      * Carbon's `< 1e10` threshold.
-     * Bug (AxisAlignedBox.cpp:49-51; Carbon known defect CE-479): the slabs are scaled by the scalar
-     * 1/Length(direction), not each axis's inverse component, so t0 and t1 are distances along the axes rather than
-     * ray parameters and an axis-parallel ray through the box reports false. Reproduced as Carbon has it.
+     * Fix (AxisAlignedBox.cpp:49-51, :60; Carbon known defect CE-479): Carbon scales the slabs by the scalar
+     * 1/Length(direction), so t0 and t1 are distances along the axes, not ray parameters, and an axis-parallel ray
+     * through the box reports false; and it returns `minT < maxT` alone, so a box wholly behind the ray's origin
+     * reports a hit. We scale each axis by its own inverse direction component, as IntersectAxisAlignedBoxRay does
+     * (trinity/trinity/Utilities/BoundingBox.cpp:307-310), and also require maxT >= 0, as the BVH's slab test does
+     * (trinity/trinity/Utilities/BVH.cpp:194).
+     * The entry point is still origin + minT * direction, so it is behind the origin when the ray starts inside
+     * the box, and it is written on a miss too. `Ray.intersectBox` is the exact test with a hit record.
      * @param {Float32Array} outIntersection - vec3
      * @param {axisAlignedBox} box
      * @param {Float32Array} ray - [originX,originY,originZ,directionX,directionY,directionZ]
@@ -660,13 +668,15 @@ export class AxisAlignedBox
             return dx * dx + dy * dy + dz * dz < 1e10;
         }
 
-        const rd = 1.0 / Math.sqrt(ray[3] * ray[3] + ray[4] * ray[4] + ray[5] * ray[5]);
-        const t0x = (box[0] - ray[0]) * rd,
-            t0y = (box[1] - ray[1]) * rd,
-            t0z = (box[2] - ray[2]) * rd;
-        const t1x = (box[3] - ray[0]) * rd,
-            t1y = (box[4] - ray[1]) * rd,
-            t1z = (box[5] - ray[2]) * rd;
+        const rdx = 1.0 / ray[3],
+            rdy = 1.0 / ray[4],
+            rdz = 1.0 / ray[5];
+        const t0x = (box[0] - ray[0]) * rdx,
+            t0y = (box[1] - ray[1]) * rdy,
+            t0z = (box[2] - ray[2]) * rdz;
+        const t1x = (box[3] - ray[0]) * rdx,
+            t1y = (box[4] - ray[1]) * rdy,
+            t1z = (box[5] - ray[2]) * rdz;
 
         const sx = minValue(t0x, t1x),
             sy = minValue(t0y, t1y),
@@ -681,13 +691,14 @@ export class AxisAlignedBox
         outIntersection[0] = ray[0] + minT * ray[3];
         outIntersection[1] = ray[1] + minT * ray[4];
         outIntersection[2] = ray[2] + minT * ray[5];
-        return minT < maxT;
+        return minT < maxT && maxT >= 0;
     }
 
     /**
      * Carbon: Intersection (math/include/AxisAlignedBox_inline.h:184-200)
      * Intersection of two boxes; returns the default (uninitialized) box when intersectsBox says no  // AxisAlignedBox_inline.h:184
-     * NOTE: consumes the literally-ported intersectsBox above, so it inherits Carbon's inverted compare.
+     * It consumes intersectsBox, so it carries that function's fix (Carbon known defect CE-478): overlapping boxes
+     * give their overlap, where Carbon gives the default box.
      * @param {axisAlignedBox} out
      * @param {axisAlignedBox} a
      * @param {axisAlignedBox} b

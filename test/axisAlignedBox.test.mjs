@@ -157,17 +157,14 @@ describe("AxisAlignedBox", () =>
         assert.equal(AxisAlignedBox.isInitialized(u), false);
     });
 
-    it("intersectsRay: hit through the box, with the literal scalar 1/|d| slab scaling", () =>
+    it("intersectsRay: hit through the box, the entry point at the ray parameter", () =>
     {
         const box = AxisAlignedBox.fromMinMax([1, 1, 1], [2, 2, 2]);
         const ray = new Float32Array([0, 0, 0, 1, 1, 1]);
         const out = new Float32Array(3);
         assert.equal(AxisAlignedBox.intersectsRay(out, box, ray), true);
-        // rd = 1/sqrt(3); minT = 1/sqrt(3); intersection = origin + minT * direction
-        const e = 1 / Math.sqrt(3);
-        closeTo(e, out[0], 1e-6);
-        closeTo(e, out[1], 1e-6);
-        closeTo(e, out[2], 1e-6);
+        // each axis by its own inverse component: minT = 1, so the entry point is the box's near corner
+        assert.deepEqual(Array.from(out), [1, 1, 1]);
     });
 
     it("intersectsRay: miss when the slab intervals do not overlap", () =>
@@ -175,7 +172,7 @@ describe("AxisAlignedBox", () =>
         const box = AxisAlignedBox.fromMinMax([1, 1, 5], [2, 2, 6]);
         const ray = new Float32Array([0, 0, 0, 1, 1, 1]);
         const out = new Float32Array(3);
-        // minT = 5*rd > maxT = 2*rd
+        // minT = 5 > maxT = 2
         assert.equal(AxisAlignedBox.intersectsRay(out, box, ray), false);
     });
 
@@ -185,21 +182,43 @@ describe("AxisAlignedBox", () =>
         const ray = new Float32Array([1.5, 1.5, 1.5, 1, 1, 1]);
         const out = new Float32Array(3);
         assert.equal(AxisAlignedBox.intersectsRay(out, box, ray), true);
-        // minT = -0.5/sqrt(3): the reported point is BEHIND the origin, literally as Carbon computes it
-        const t = -0.5 / Math.sqrt(3);
-        closeTo(1.5 + t, out[0], 1e-6);
-        closeTo(1.5 + t, out[1], 1e-6);
-        closeTo(1.5 + t, out[2], 1e-6);
+        // minT = -0.5: the reported point is BEHIND the origin, as Carbon computes it
+        assert.deepEqual(Array.from(out), [1, 1, 1]);
     });
 
-    it("intersectsRay: axis-parallel ray straight through reports false (literal Carbon slab arithmetic)", () =>
+    it("intersectsRay: an axis-parallel ray straight through hits (Carbon known defect CE-479, fixed)", () =>
     {
-        // Carbon scales every slab by the scalar 1/|direction| instead of per-component
-        // reciprocals (AxisAlignedBox.cpp:49), so this genuine hit computes minT=1 > maxT=0.5.
+        // Carbon scales every slab by the scalar 1/|direction| (AxisAlignedBox.cpp:49-51), so this hit computes
+        // minT = 1 > maxT = 0.5 there and reports false.
         const box = AxisAlignedBox.fromMinMax([1, 1, 1], [2, 2, 2]);
-        const ray = new Float32Array([0, 1.5, 1.5, 1, 0, 0]);
         const out = new Float32Array(3);
-        assert.equal(AxisAlignedBox.intersectsRay(out, box, ray), false);
+        assert.equal(AxisAlignedBox.intersectsRay(out, box, new Float32Array([0, 1.5, 1.5, 1, 0, 0])), true);
+        assert.deepEqual(Array.from(out), [1, 1.5, 1.5]);
+
+        // the direction's length does not move the entry point
+        assert.equal(AxisAlignedBox.intersectsRay(out, box, new Float32Array([0, 1.5, 1.5, 4, 0, 0])), true);
+        assert.deepEqual(Array.from(out), [1, 1.5, 1.5]);
+        assert.equal(AxisAlignedBox.intersectsRay(out, box, new Float32Array([4, 1.5, 1.5, -0.5, 0, 0])), true);
+        assert.deepEqual(Array.from(out), [2, 1.5, 1.5]);
+
+        // an axis-parallel ray beside the box misses
+        assert.equal(AxisAlignedBox.intersectsRay(out, box, new Float32Array([0, 3, 1.5, 1, 0, 0])), false);
+
+        // an oblique ray that Carbon's scalar scaling rejects: it enters at t = 1 and leaves at t = 1.1
+        assert.equal(AxisAlignedBox.intersectsRay(out, box, new Float32Array([-9, 1.25, 1.5, 10, 0.25, 0])), true);
+        assert.deepEqual(Array.from(out), [1, 1.5, 1.5]);
+    });
+
+    it("intersectsRay: a box wholly behind the ray misses (Carbon known defect CE-479, fixed)", () =>
+    {
+        // Carbon returns minT < maxT alone (AxisAlignedBox.cpp:60), true here with minT = -4 and maxT = -3
+        const box = AxisAlignedBox.fromMinMax([1, 1, 1], [2, 2, 2]);
+        const out = new Float32Array(3);
+        assert.equal(AxisAlignedBox.intersectsRay(out, box, new Float32Array([5, 1.5, 1.5, 1, 0, 0])), false);
+        assert.equal(AxisAlignedBox.intersectsRay(out, box, new Float32Array([3, 3, 3, 1, 1, 1])), false);
+        // pointing back at it hits
+        assert.equal(AxisAlignedBox.intersectsRay(out, box, new Float32Array([3, 3, 3, -1, -1, -1])), true);
+        assert.deepEqual(Array.from(out), [2, 2, 2]);
     });
 
     it("intersectsRay: degenerate point box and uninitialized box", () =>
@@ -217,28 +236,92 @@ describe("AxisAlignedBox", () =>
         assert.deepEqual(Array.from(out), before); // no write on the uninitialized path
     });
 
-    it("intersectsBox / intersection are the literal (inverted) Carbon expressions", () =>
+    it("the float32 kernel's intersectsRay carries the same fix", async () =>
+    {
+        const { axisAlignedBoxFloat32 } = await import("../src/float32/axisAlignedBoxFloat32.js");
+        const box = AxisAlignedBox.fromMinMax([1, 1, 1], [2, 2, 2]);
+        const out = new Float32Array(3), expected = new Float32Array(3);
+        const rays = [
+            [0, 0, 0, 1, 1, 1],
+            [0, 1.5, 1.5, 1, 0, 0],
+            [0, 1.5, 1.5, 4, 0, 0],
+            [0, 3, 1.5, 1, 0, 0],
+            [5, 1.5, 1.5, 1, 0, 0],
+            [1.5, 1.5, 1.5, 1, 1, 1],
+            [-9, 1.25, 1.5, 10, 0.25, 0],
+            [0.3, -0.7, 0.1, 0.4, 0.9, 0.5],
+        ];
+        for (let i = 0; i < rays.length; i++)
+        {
+            const ray = new Float32Array(rays[i]);
+            const hit = AxisAlignedBox.intersectsRay(expected, box, ray);
+            assert.equal(axisAlignedBoxFloat32.intersectsRay(out, box, ray), hit, `ray ${i}`);
+            if (hit)
+            {
+                for (let c = 0; c < 3; c++) closeTo(expected[c], out[c], 1e-6, `ray ${i} [${c}]`);
+            }
+        }
+        const point = AxisAlignedBox.fromMinMax([3, 3, 3], [3, 3, 3]);
+        assert.equal(axisAlignedBoxFloat32.intersectsRay(out, point, new Float32Array(rays[0])), true);
+        assert.deepEqual(Array.from(out), [3, 3, 3]);
+    });
+
+    it("intersectsBox: overlapping and touching boxes intersect (Carbon known defect CE-478, fixed)", () =>
     {
         const a = AxisAlignedBox.fromMinMax([0, 0, 0], [2, 2, 2]);
         const b = AxisAlignedBox.fromMinMax([1, 1, 1], [3, 3, 3]);
         const far = AxisAlignedBox.fromMinMax([5, 5, 5], [6, 6, 6]);
 
-        // AxisAlignedBox_inline.h:122 negates comparisons that are true for overlap,
-        // so overlapping AND disjoint boxes both report false...
-        assert.equal(AxisAlignedBox.intersectsBox(a, b), false);
+        // Carbon's inverted comparisons (AxisAlignedBox_inline.h:122-126) report false for the first of these
+        assert.equal(AxisAlignedBox.intersectsBox(a, b), true);
+        assert.equal(AxisAlignedBox.intersectsBox(b, a), true);
         assert.equal(AxisAlignedBox.intersectsBox(a, far), false);
-        // ...and only an inverted/uninitialized extent satisfies it
-        assert.equal(AxisAlignedBox.intersectsBox(AxisAlignedBox.create(), a), true);
+        assert.equal(AxisAlignedBox.intersectsBox(far, a), false);
 
-        // Intersection() consumes that literally: overlapping boxes yield the default box
-        const out = AxisAlignedBox.intersection(AxisAlignedBox.fromMinMax([0, 0, 0], [1, 1, 1]), a, b);
+        // one box inside the other, and a box with itself
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([0.5, 0.5, 0.5], [1, 1, 1])), true);
+        assert.equal(AxisAlignedBox.intersectsBox(a, a), true);
+
+        // touching on a face, an edge and a corner
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([2, 0, 0], [3, 2, 2])), true);
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([2, 2, 0], [3, 3, 2])), true);
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([2, 2, 2], [3, 3, 3])), true);
+
+        // apart on one axis only, each axis and each side
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([2.5, 0, 0], [3, 2, 2])), false);
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([0, 2.5, 0], [2, 3, 2])), false);
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([0, 0, 2.5], [2, 2, 3])), false);
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([-3, 0, 0], [-0.5, 2, 2])), false);
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([0, -3, 0], [2, -0.5, 2])), false);
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.fromMinMax([0, 0, -3], [2, 2, -0.5])), false);
+
+        // an uninitialized box intersects nothing, where Carbon's expression is true for it
+        assert.equal(AxisAlignedBox.intersectsBox(AxisAlignedBox.create(), a), false);
+        assert.equal(AxisAlignedBox.intersectsBox(a, AxisAlignedBox.create()), false);
+    });
+
+    it("intersection: the overlap of two boxes, the default box when they are apart", () =>
+    {
+        const a = AxisAlignedBox.fromMinMax([0, 0, 0], [2, 2, 2]);
+        const b = AxisAlignedBox.fromMinMax([1, 1, 1], [3, 3, 3]);
+        const far = AxisAlignedBox.fromMinMax([5, 5, 5], [6, 6, 6]);
+
+        // Carbon gives the default box here, through its intersectsBox (CE-478)
+        const out = AxisAlignedBox.intersection(AxisAlignedBox.create(), a, b);
+        assert.deepEqual(Array.from(out), [1, 1, 1, 2, 2, 2]);
+
+        // touching boxes share a face
+        AxisAlignedBox.intersection(out, a, AxisAlignedBox.fromMinMax([2, 0, 0], [3, 2, 2]));
+        assert.deepEqual(Array.from(out), [2, 0, 0, 2, 2, 2]);
+
+        // out may be an input
+        const c = AxisAlignedBox.clone(a);
+        AxisAlignedBox.intersection(c, c, b);
+        assert.deepEqual(Array.from(c), [1, 1, 1, 2, 2, 2]);
+
+        AxisAlignedBox.intersection(out, a, far);
         assert.equal(AxisAlignedBox.isInitialized(out), false);
-
-        // and an inverted extent takes the min/max branch
-        const inverted = AxisAlignedBox.fromMinMax([5, 5, 5], [0, 0, 0]);
-        assert.equal(AxisAlignedBox.intersectsBox(inverted, b), true);
-        const out2 = AxisAlignedBox.intersection(AxisAlignedBox.create(), inverted, b);
-        assert.deepEqual(Array.from(out2), [5, 5, 5, 0, 0, 0]);
+        assert.deepEqual(Array.from(out), [FLT_MAX, FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX, -FLT_MAX]);
     });
 
     it("fromValues, clone, copy, set and setMinMax carry the six floats", () =>

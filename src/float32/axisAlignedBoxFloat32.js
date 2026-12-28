@@ -1,6 +1,7 @@
 // Source: math/include/AxisAlignedBox_inline.h and math/src/AxisAlignedBox.cpp
 
 import { AxisAlignedBox } from "../AxisAlignedBox.js";
+import { vector3Float32 } from "./vector3Float32.js";
 
 /** Internal float32 box kernels, pending complete precision-table selection. */
 export const axisAlignedBoxFloat32 = { getCenter, growScalar, scale, transform, intersectsRay };
@@ -95,7 +96,11 @@ function transform(out, box, m)
 
 /**
  * Carbon: AxisAlignedBox::Intersects (math/src/AxisAlignedBox.cpp:36-61)
- * Keeps native point-box write order and scalar reciprocal-length slabs.
+ * Keeps native point-box write order.
+ * Fix (AxisAlignedBox.cpp:49-51, :60; Carbon known defect CE-479): Carbon scales the slabs by the scalar
+ * 1/Length(direction) and returns `minT < maxT` alone, so an axis-parallel ray through the box misses and a box
+ * wholly behind the ray's origin hits. We scale each axis by its own inverse direction component and also require
+ * maxT >= 0, as `AxisAlignedBox.intersectsRay` does.
  * @param {Float32Array} outIntersection Receiving intersection; untouched if uninitialized.
  * @param {Float32Array} box Box.
  * @param {Float32Array} ray Packed origin and direction.
@@ -115,10 +120,9 @@ function intersectsRay(outIntersection, box, ray)
         return vector3Float32.squaredLength(temp) < 1e10;
     }
     const rx = ray[0], ry = ray[1], rz = ray[2], dx = ray[3], dy = ray[4], dz = ray[5];
-    temp[0] = dx; temp[1] = dy; temp[2] = dz;
-    const reciprocal = f(1 / vector3Float32.length(temp));
-    const t0x = f(f(box[0] - rx) * reciprocal), t0y = f(f(box[1] - ry) * reciprocal), t0z = f(f(box[2] - rz) * reciprocal);
-    const t1x = f(f(box[3] - rx) * reciprocal), t1y = f(f(box[4] - ry) * reciprocal), t1z = f(f(box[5] - rz) * reciprocal);
+    const rdx = f(1 / dx), rdy = f(1 / dy), rdz = f(1 / dz);
+    const t0x = f(f(box[0] - rx) * rdx), t0y = f(f(box[1] - ry) * rdy), t0z = f(f(box[2] - rz) * rdz);
+    const t1x = f(f(box[3] - rx) * rdx), t1y = f(f(box[4] - ry) * rdy), t1z = f(f(box[5] - rz) * rdz);
     const sx = t0x > t1x ? t1x : t0x, sy = t0y > t1y ? t1y : t0y, sz = t0z > t1z ? t1z : t0z;
     const bx = t0x < t1x ? t1x : t0x, by = t0y < t1y ? t1y : t0y, bz = t0z < t1z ? t1z : t0z;
     const syz = sy < sz ? sz : sy, byz = by > bz ? bz : by;
@@ -126,7 +130,7 @@ function intersectsRay(outIntersection, box, ray)
     outIntersection[0] = f(rx + f(minT * dx));
     outIntersection[1] = f(ry + f(minT * dy));
     outIntersection[2] = f(rz + f(minT * dz));
-    return minT < maxT;
+    return minT < maxT && maxT >= 0;
 }
 
 const FLT_MAX = 3.4028234663852886e38;
