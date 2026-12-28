@@ -833,6 +833,382 @@ export class Quaternion
         out[2] = radiansToDegrees(out[2]);
         return out;
     }
+
+    // ------------------------------------------------------------------------------------
+    // Ours: gl-matrix's quat operations the port lacks, in Carbon's order
+    // ------------------------------------------------------------------------------------
+
+    /**
+     * Ours: a new quaternion from four numbers, as gl-matrix's `quat.fromValues` makes it.
+     * @meta.cjs
+     * @param {number} x
+     * @param {number} y
+     * @param {number} z
+     * @param {number} w
+     * @returns {quaternion}
+     */
+    static fromValues(x, y, z, w)
+    {
+        return Quaternion.set(new Float32Array(4), x, y, z, w);
+    }
+
+    /**
+     * Modelled on: RotationQuaternion( const Matrix& ) (math/src/Quaternion.cpp:7-57)
+     * Ours: the rotation quaternion of a Matrix3 (gl-matrix's `quat.fromMat3`), by `fromMatrix`'s branches on nine
+     * floats. Neither normalizes its result nor divides out a scale.
+     * @meta.cjs
+     * @param {quaternion} out
+     * @param {ArrayLike<number>} m - Matrix3, 9 floats, row r column c at [r * 3 + c]
+     * @returns {quaternion} out
+     */
+    static fromMatrix3(out, m)
+    {
+        const m00 = m[0], m01 = m[1], m02 = m[2], m10 = m[3], m11 = m[4], m12 = m[5], m20 = m[6], m21 = m[7], m22 = m[8];
+        const trace = m00 + m11 + m22 + 1.0;
+        if (trace > 1.0)
+        {
+            const root = Math.sqrt(trace);
+            out[0] = (m12 - m21) / (2.0 * root);
+            out[1] = (m20 - m02) / (2.0 * root);
+            out[2] = (m01 - m10) / (2.0 * root);
+            out[3] = root / 2.0;
+            return out;
+        }
+        let maxi = 0;
+        let maxdiag = m00;
+        if (m11 > maxdiag)
+        {
+            maxi = 1;
+            maxdiag = m11;
+        }
+        if (m22 > maxdiag) maxi = 2;
+        if (maxi === 0)
+        {
+            const S = 2.0 * Math.sqrt(1.0 + m00 - m11 - m22);
+            out[0] = 0.25 * S;
+            out[1] = (m01 + m10) / S;
+            out[2] = (m02 + m20) / S;
+            out[3] = (m12 - m21) / S;
+        }
+        else if (maxi === 1)
+        {
+            const S = 2.0 * Math.sqrt(1.0 + m11 - m00 - m22);
+            out[0] = (m01 + m10) / S;
+            out[1] = 0.25 * S;
+            out[2] = (m12 + m21) / S;
+            out[3] = (m20 - m02) / S;
+        }
+        else
+        {
+            const S = 2.0 * Math.sqrt(1.0 + m22 - m00 - m11);
+            out[0] = (m02 + m20) / S;
+            out[1] = (m12 + m21) / S;
+            out[2] = 0.25 * S;
+            out[3] = (m01 - m10) / S;
+        }
+        return out;
+    }
+
+    /**
+     * Ours: keeps x, y and z and sets the w that makes a unit quaternion (gl-matrix's `quat.calculateW`).
+     * @meta.cjs
+     * @param {quaternion} out
+     * @param {ArrayLike<number>} q
+     * @returns {quaternion} out
+     */
+    static calculateW(out, q)
+    {
+        const x = q[0], y = q[1], z = q[2];
+        out[0] = x;
+        out[1] = y;
+        out[2] = z;
+        out[3] = Math.sqrt(Math.abs(1.0 - x * x - y * y - z * z));
+        return out;
+    }
+
+    /**
+     * Modelled on: TriVectorIsIdentical (TriMath.cpp:24-27)
+     * Ours: compares within a tolerance: the length of the difference is under epsilon. A quaternion and its
+     * negation are one rotation but are not equal here. gl-matrix's `quat.equals` tests each component against a
+     * relative tolerance.
+     * @meta.cjs
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @param {number} [epsilon=1e-5] Carbon's default (TriMath.h:40)
+     * @returns {boolean}
+     */
+    static equals(a, b, epsilon = 1e-5)
+    {
+        const dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2], dw = a[3] - b[3];
+        return dx * dx + dy * dy + dz * dz + dw * dw < epsilon * epsilon;
+    }
+
+    /**
+     * Ours: the angle between the rotations of two unit quaternions (gl-matrix's `quat.getAngle`).
+     * @meta.cjs
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @returns {number} radians
+     */
+    static getAngle(a, b)
+    {
+        const dot = Quaternion.dot(a, b);
+        return Math.acos(2 * dot * dot - 1);
+    }
+
+    /**
+     * Ours: `getAngle` with the angle returned in degrees.
+     * @meta.cjs
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @returns {number} degrees
+     */
+    static getAngleDegrees(a, b)
+    {
+        return radiansToDegrees(Quaternion.getAngle(a, b));
+    }
+
+    /**
+     * Ours: a + (b - a) * t, component by component, not normalized (gl-matrix's `quat.lerp`).
+     * @meta.cjs
+     * @param {quaternion} out - may alias a or b
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @param {number} t
+     * @returns {quaternion} out
+     */
+    static lerp(out, a, b, t)
+    {
+        const ax = a[0], ay = a[1], az = a[2], aw = a[3];
+        out[0] = ax + t * (b[0] - ax);
+        out[1] = ay + t * (b[1] - ay);
+        out[2] = az + t * (b[2] - az);
+        out[3] = aw + t * (b[3] - aw);
+        return out;
+    }
+
+    /**
+     * Ours: the natural logarithm (gl-matrix's `quat.ln`). A unit quaternion gives a pure one, which `exp` takes back.
+     * @meta.cjs
+     * @param {quaternion} out - may alias q
+     * @param {ArrayLike<number>} q
+     * @returns {quaternion} out
+     */
+    static ln(out, q)
+    {
+        const x = q[0], y = q[1], z = q[2], w = q[3];
+        const r = Math.sqrt(x * x + y * y + z * z);
+        const t = r > 0 ? Math.atan2(r, w) / r : 0;
+        out[0] = x * t;
+        out[1] = y * t;
+        out[2] = z * t;
+        out[3] = 0.5 * Math.log(x * x + y * y + z * z + w * w);
+        return out;
+    }
+
+    /**
+     * Ours: a quaternion raised to a power, exp( ln( q ) * b ) (gl-matrix's `quat.pow`). Carbon's Exp takes a pure
+     * quaternion, so the real part of the scaled logarithm is applied here as the factor e^w.
+     * @meta.cjs
+     * @param {quaternion} out - may alias q
+     * @param {ArrayLike<number>} q
+     * @param {number} b
+     * @returns {quaternion} out
+     */
+    static pow(out, q, b)
+    {
+        Quaternion.ln(out, q);
+        const et = Math.exp(out[3] * b);
+        out[0] *= b;
+        out[1] *= b;
+        out[2] *= b;
+        Quaternion.exp(out, out);
+        return Quaternion.scale(out, out, et);
+    }
+
+    /**
+     * Ours: a quaternion from rotations about X, Y and Z in gl-matrix's default order, "zyx" (gl-matrix's
+     * `quat.fromEuler`, which takes degrees: that is `fromEulerDegrees`). Carbon's own Euler form is
+     * `fromYawPitchRoll`, another convention.
+     * @meta.cjs
+     * @param {quaternion} out
+     * @param {number} x - radians
+     * @param {number} y - radians
+     * @param {number} z - radians
+     * @returns {quaternion} out
+     */
+    static fromEuler(out, x, y, z)
+    {
+        const sx = Math.sin(x * 0.5), cx = Math.cos(x * 0.5);
+        const sy = Math.sin(y * 0.5), cy = Math.cos(y * 0.5);
+        const sz = Math.sin(z * 0.5), cz = Math.cos(z * 0.5);
+        out[0] = sx * cy * cz - cx * sy * sz;
+        out[1] = cx * sy * cz + sx * cy * sz;
+        out[2] = cx * cy * sz - sx * sy * cz;
+        out[3] = cx * cy * cz + sx * sy * sz;
+        return out;
+    }
+
+    /**
+     * Ours: `fromEuler` with the angles in degrees, as gl-matrix's `quat.fromEuler` takes them.
+     * @meta.cjs
+     * @param {quaternion} out
+     * @param {number} x - degrees
+     * @param {number} y - degrees
+     * @param {number} z - degrees
+     * @returns {quaternion} out
+     */
+    static fromEulerDegrees(out, x, y, z)
+    {
+        return Quaternion.fromEuler(out, degreesToRadians(x), degreesToRadians(y), degreesToRadians(z));
+    }
+
+    /**
+     * Modelled on: Quaternion::operator* (math/include/Quaternion_inline.h:118-126)
+     * Ours: rotates about X by the angle, then by q: the X rotation times q in Carbon's order, without building it.
+     * gl-matrix's `quat.rotateX(out, q, angle)`.
+     * @meta.cjs
+     * @param {quaternion} out - may alias q
+     * @param {number} angle - radians
+     * @param {ArrayLike<number>} q
+     * @returns {quaternion} out
+     */
+    static rotateXBefore(out, angle, q)
+    {
+        const x = q[0], y = q[1], z = q[2], w = q[3];
+        const bx = Math.sin(angle * 0.5), bw = Math.cos(angle * 0.5);
+        out[0] = x * bw + w * bx;
+        out[1] = y * bw + z * bx;
+        out[2] = z * bw - y * bx;
+        out[3] = w * bw - x * bx;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateXBefore` with the angle in degrees.
+     * @meta.cjs
+     * @param {quaternion} out - may alias q
+     * @param {number} degrees
+     * @param {ArrayLike<number>} q
+     * @returns {quaternion} out
+     */
+    static rotateXBeforeDegrees(out, degrees, q)
+    {
+        return Quaternion.rotateXBefore(out, degreesToRadians(degrees), q);
+    }
+
+    /**
+     * Modelled on: Quaternion::operator* (math/include/Quaternion_inline.h:118-126)
+     * Ours: rotates about Y by the angle, then by q: the Y rotation times q in Carbon's order, without building it.
+     * gl-matrix's `quat.rotateY(out, q, angle)`.
+     * @meta.cjs
+     * @param {quaternion} out - may alias q
+     * @param {number} angle - radians
+     * @param {ArrayLike<number>} q
+     * @returns {quaternion} out
+     */
+    static rotateYBefore(out, angle, q)
+    {
+        const x = q[0], y = q[1], z = q[2], w = q[3];
+        const by = Math.sin(angle * 0.5), bw = Math.cos(angle * 0.5);
+        out[0] = x * bw - z * by;
+        out[1] = y * bw + w * by;
+        out[2] = z * bw + x * by;
+        out[3] = w * bw - y * by;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateYBefore` with the angle in degrees.
+     * @meta.cjs
+     * @param {quaternion} out - may alias q
+     * @param {number} degrees
+     * @param {ArrayLike<number>} q
+     * @returns {quaternion} out
+     */
+    static rotateYBeforeDegrees(out, degrees, q)
+    {
+        return Quaternion.rotateYBefore(out, degreesToRadians(degrees), q);
+    }
+
+    /**
+     * Modelled on: Quaternion::operator* (math/include/Quaternion_inline.h:118-126)
+     * Ours: rotates about Z by the angle, then by q: the Z rotation times q in Carbon's order, without building it.
+     * gl-matrix's `quat.rotateZ(out, q, angle)`.
+     * @meta.cjs
+     * @param {quaternion} out - may alias q
+     * @param {number} angle - radians
+     * @param {ArrayLike<number>} q
+     * @returns {quaternion} out
+     */
+    static rotateZBefore(out, angle, q)
+    {
+        const x = q[0], y = q[1], z = q[2], w = q[3];
+        const bz = Math.sin(angle * 0.5), bw = Math.cos(angle * 0.5);
+        out[0] = x * bw + y * bz;
+        out[1] = y * bw - x * bz;
+        out[2] = z * bw + w * bz;
+        out[3] = w * bw - z * bz;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateZBefore` with the angle in degrees.
+     * @meta.cjs
+     * @param {quaternion} out - may alias q
+     * @param {number} degrees
+     * @param {ArrayLike<number>} q
+     * @returns {quaternion} out
+     */
+    static rotateZBeforeDegrees(out, degrees, q)
+    {
+        return Quaternion.rotateZBefore(out, degreesToRadians(degrees), q);
+    }
+
+    /**
+     * Ours: the unit quaternion of three perpendicular axes (gl-matrix's `quat.setAxes`): the Matrix3 whose columns
+     * are right, up and the reversed view direction, through `fromMatrix3`, normalized.
+     * @meta.cjs
+     * @param {quaternion} out
+     * @param {ArrayLike<number>} view - the direction looked along, 3 floats
+     * @param {ArrayLike<number>} right - 3 floats
+     * @param {ArrayLike<number>} up - 3 floats
+     * @returns {quaternion} out
+     */
+    static setAxes(out, view, right, up)
+    {
+        const { mat3_0 } = scratch;
+        mat3_0[0] = right[0];
+        mat3_0[3] = right[1];
+        mat3_0[6] = right[2];
+        mat3_0[1] = up[0];
+        mat3_0[4] = up[1];
+        mat3_0[7] = up[2];
+        mat3_0[2] = -view[0];
+        mat3_0[5] = -view[1];
+        mat3_0[8] = -view[2];
+        return Quaternion.normalize(out, Quaternion.fromMatrix3(out, mat3_0));
+    }
+
+    /**
+     * Ours: spherical interpolation through two control quaternions (gl-matrix's `quat.sqlerp`):
+     * slerp( slerp( a, d, t ), slerp( b, c, t ), 2t( 1 - t ) ), each by Carbon's `slerp`.
+     * @meta.cjs
+     * @param {quaternion} out - may alias any input
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @param {ArrayLike<number>} c
+     * @param {ArrayLike<number>} d
+     * @param {number} t
+     * @returns {quaternion} out
+     */
+    static sqlerp(out, a, b, c, d, t)
+    {
+        const { quat_0, quat_1 } = scratch;
+        Quaternion.slerp(quat_0, a, d, t);
+        Quaternion.slerp(quat_1, b, c, t);
+        return Quaternion.slerp(out, quat_0, quat_1, 2 * t * (1 - t));
+    }
 }
 
 const f32 = Math.fround;
@@ -843,6 +1219,7 @@ const scratch = {
     quat_1: new Float32Array(4),
     mat4_0: new Float32Array(16),
     mat4_1: new Float32Array(16),
+    mat3_0: new Float32Array(9),
     sq: new Float32Array(3),
     quat: new Float32Array(5),
     ret: new Float32Array(5),

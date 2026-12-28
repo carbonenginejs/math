@@ -1,6 +1,6 @@
 ﻿import { describe, test } from "node:test";
 import assert from "node:assert";
-import { Matrix, Quaternion } from "../src/index.js";
+import { Matrix, Matrix3, Quaternion } from "../src/index.js";
 
 // gtest EXPECT_FLOAT_EQ equivalent: 1e-6 relative tolerance
 function closeTo(actual, expected, message)
@@ -365,5 +365,142 @@ describe("overload variants", () =>
         {
             assert.deepStrictEqual(Array.from(routed), Array.from(specific));
         }
+    });
+});
+
+// Ours: gl-matrix's quat operations, in Carbon's order. A composition is gl-matrix's with the operands swapped.
+describe("Quaternion: gl-matrix's operations in Carbon's order", () =>
+{
+    const unit = () => Quaternion.normalize(new Float32Array(4), q4(0.2, -0.4, 0.3, 0.8));
+    const other = () => Quaternion.normalize(new Float32Array(4), q4(-0.5, 0.1, 0.7, 0.3));
+    const axisX = new Float32Array([ 1, 0, 0 ]), axisY = new Float32Array([ 0, 1, 0 ]), axisZ = new Float32Array([ 0, 0, 1 ]);
+
+    test("fromValues", () =>
+    {
+        assert.deepStrictEqual(Array.from(Quaternion.fromValues(1, 2, 3, 4)), [ 1, 2, 3, 4 ]);
+    });
+
+    test("fromMatrix3 gives what fromMatrix gives for the same basis rows, in every branch", () =>
+    {
+        const cases = [ q4(0.2, -0.4, 0.3, 0.8), q4(0.9, 0.1, 0.2, 0.1), q4(0.1, 0.9, -0.2, 0.1), q4(0.1, -0.2, 0.9, 0.1) ];
+        for (const values of cases)
+        {
+            const q = Quaternion.normalize(new Float32Array(4), values);
+            const m = Matrix.fromQuat(new Float32Array(16), q);
+            const m3 = Matrix3.fromMatrix(new Float32Array(9), m);
+            assert.deepStrictEqual(Quaternion.fromMatrix3(new Float32Array(4), m3), Quaternion.fromMatrix(new Float32Array(4), m));
+            // And it is the quaternion the Matrix3 was made from.
+            expectQuaternionEq(q, Quaternion.fromMatrix3(new Float32Array(4), Matrix3.fromQuat(new Float32Array(9), q)));
+        }
+    });
+
+    test("calculateW completes a unit quaternion", () =>
+    {
+        const q = unit();
+        const out = Quaternion.calculateW(new Float32Array(4), q4(q[0], q[1], q[2], 99));
+        expectQuaternionEq(q, out);
+    });
+
+    test("equals compares within a tolerance, 1e-5 by default", () =>
+    {
+        const near = unit();
+        near[1] += 1e-6;
+        assert.strictEqual(Quaternion.equals(unit(), near), true);
+        near[1] += 1e-3;
+        assert.strictEqual(Quaternion.equals(unit(), near), false);
+        assert.strictEqual(Quaternion.equals(unit(), near, 1e-2), true);
+        assert.strictEqual(Quaternion.equals(unit(), Quaternion.negate(new Float32Array(4), unit())), false);
+    });
+
+    test("getAngle is the angle between two rotations, and has a Degrees form", () =>
+    {
+        const a = Quaternion.setAxisAngle(new Float32Array(4), axisY, 0.3);
+        const b = Quaternion.setAxisAngle(new Float32Array(4), axisY, 1.0);
+        closeTo(Quaternion.getAngle(a, b), 0.7);
+        closeTo(Quaternion.getAngleDegrees(a, b), 0.7 * 180 / Math.PI);
+    });
+
+    test("lerp interpolates each component, and may write over an input", () =>
+    {
+        const a = q4(1, 2, 3, 4), b = q4(5, 10, -3, 0);
+        assert.deepStrictEqual(Array.from(Quaternion.lerp(new Float32Array(4), a, b, 0.25)), [ 2, 4, 1.5, 3 ]);
+        assert.deepStrictEqual(Array.from(Quaternion.lerp(a, a, b, 0.25)), [ 2, 4, 1.5, 3 ]);
+    });
+
+    test("ln of a unit quaternion is the half angle along the axis, and exp takes it back", () =>
+    {
+        const q = Quaternion.setAxisAngle(new Float32Array(4), axisZ, 1.2);
+        const log = Quaternion.ln(new Float32Array(4), q);
+        expectQuaternionEq(q4(0, 0, 0.6, 0), log);
+        expectQuaternionEq(q, Quaternion.exp(new Float32Array(4), log));
+    });
+
+    test("pow scales a rotation's angle, and of a quaternion that is not unit its length too", () =>
+    {
+        const q = Quaternion.setAxisAngle(new Float32Array(4), axisZ, 1.2);
+        expectQuaternionEq(Quaternion.setAxisAngle(new Float32Array(4), axisZ, 0.6), Quaternion.pow(new Float32Array(4), q, 0.5));
+        expectQuaternionEq(Quaternion.multiply(new Float32Array(4), q, q), Quaternion.pow(new Float32Array(4), q, 2));
+        // Length 3 squared is length 9: gl-matrix's quat.pow gives the same.
+        const scaled = Quaternion.scale(new Float32Array(4), q, 3);
+        const squared = Quaternion.pow(new Float32Array(4), scaled, 2);
+        closeTo(Quaternion.length(squared), 9);
+        assert.deepStrictEqual(Quaternion.pow(scaled, scaled, 2), squared);
+    });
+
+    test("fromEuler composes X, then Y, then Z, and has a Degrees form", () =>
+    {
+        // gl-matrix's "zyx" order: Hamilton qz * qy * qx, which is Carbon's qx * qy * qz.
+        const qx = Quaternion.setAxisAngle(new Float32Array(4), axisX, 0.3);
+        const qy = Quaternion.setAxisAngle(new Float32Array(4), axisY, -0.8);
+        const qz = Quaternion.setAxisAngle(new Float32Array(4), axisZ, 1.1);
+        const expected = Quaternion.multiply(new Float32Array(4), Quaternion.multiply(new Float32Array(4), qx, qy), qz);
+        expectQuaternionEq(expected, Quaternion.fromEuler(new Float32Array(4), 0.3, -0.8, 1.1));
+        const r = (degrees) => degrees * Math.PI / 180;
+        assert.deepStrictEqual(Quaternion.fromEulerDegrees(new Float32Array(4), 10, 20, 30), Quaternion.fromEuler(new Float32Array(4), r(10), r(20), r(30)));
+    });
+
+    test("rotateXBefore, rotateYBefore and rotateZBefore are the axis rotation times q", () =>
+    {
+        // gl-matrix's quat.rotateX(out, q, angle): Carbon's Rx * q, the axis rotation applied first.
+        const forms = [
+            [ Quaternion.rotateXBefore, Quaternion.rotateXBeforeDegrees, axisX ],
+            [ Quaternion.rotateYBefore, Quaternion.rotateYBeforeDegrees, axisY ],
+            [ Quaternion.rotateZBefore, Quaternion.rotateZBeforeDegrees, axisZ ]
+        ];
+        for (const [ rotate, rotateDegrees, axis ] of forms)
+        {
+            const rotation = Quaternion.setAxisAngle(new Float32Array(4), axis, 0.7);
+            const expected = Quaternion.multiply(new Float32Array(4), rotation, unit());
+            expectQuaternionEq(expected, rotate(new Float32Array(4), 0.7, unit()));
+            // Negative control: q * R is another quaternion.
+            const swapped = Quaternion.multiply(new Float32Array(4), unit(), rotation);
+            assert.ok(!Quaternion.equals(swapped, expected, 1e-3));
+            // In place.
+            const q = unit();
+            assert.deepStrictEqual(rotate(q, 0.7, q), rotate(new Float32Array(4), 0.7, unit()));
+            assert.deepStrictEqual(rotateDegrees(new Float32Array(4), 37, unit()), rotate(new Float32Array(4), 37 * Math.PI / 180, unit()));
+        }
+    });
+
+    test("setAxes gives the quaternion whose matrix has the axes as columns", () =>
+    {
+        const q = unit();
+        const m = Matrix3.fromQuat(new Float32Array(9), q);
+        // Columns of m: right, up and the reversed view direction.
+        const right = [ m[0], m[3], m[6] ], up = [ m[1], m[4], m[7] ], view = [ -m[2], -m[5], -m[8] ];
+        expectQuaternionEq(q, Quaternion.setAxes(new Float32Array(4), view, right, up));
+    });
+
+    test("sqlerp starts at a, ends at d, and is slerp of slerps between", () =>
+    {
+        const a = unit(), d = other();
+        const b = Quaternion.setAxisAngle(new Float32Array(4), axisX, 0.4), c = Quaternion.setAxisAngle(new Float32Array(4), axisY, -0.9);
+        expectQuaternionEq(a, Quaternion.sqlerp(new Float32Array(4), a, b, c, d, 0));
+        expectQuaternionEq(d, Quaternion.sqlerp(new Float32Array(4), a, b, c, d, 1));
+        const ad = Quaternion.slerp(new Float32Array(4), a, d, 0.3), bc = Quaternion.slerp(new Float32Array(4), b, c, 0.3);
+        const expected = Quaternion.slerp(new Float32Array(4), ad, bc, 2 * 0.3 * 0.7);
+        assert.deepStrictEqual(Quaternion.sqlerp(new Float32Array(4), a, b, c, d, 0.3), expected);
+        const out = unit();
+        assert.deepStrictEqual(Quaternion.sqlerp(out, out, b, c, d, 0.3), expected);
     });
 });
