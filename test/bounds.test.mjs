@@ -105,6 +105,14 @@ describe("boundingBox", () =>
         assert.deepStrictEqual(Array.from(hit), [ 2, 2, 2 ]);
     });
 
+    test("ray against a box wholly behind it reports a hit (Carbon known defect CE-511, reproduced)", () =>
+    {
+        // minT = -6 < maxT = -4 with no test of maxT against 0 (BoundingBox.cpp:317-318)
+        const hit = v3(0, 0, 0);
+        assert.strictEqual(boundingBox.intersectRay(v3(-1, -1, -1), v3(1, 1, 1), v3(5, 0.5, 0), v3(1, 0, 0), hit), true);
+        assert.deepStrictEqual(Array.from(hit), [ -1, 0.5, 0 ]);
+    });
+
     test("oriented boxes with identity orientations agree with the axis-aligned test", () =>
     {
         const random = lcg(7);
@@ -215,6 +223,36 @@ describe("boundingSphere", () =>
         boundingSphere.intersectEllipsoidRayClosest(out, v3(0, 0, 0), v3(2, 1, 1), v3(-1.5, 0, 0), v3(1, 0, 0));
         closeToArray(out, [ -2, 0, 0 ]);
         assert.strictEqual(boundingSphere.intersectEllipsoidRay(out, v3(0, 0, 0), v3(1, 1, 1), v3(-5, 3, 0), v3(1, 0, 0)), false);
+    });
+
+    test("ellipsoid rays: an ellipsoid wholly behind the ray is a miss (Carbon known defect CE-510, fixed)", () =>
+    {
+        // both roots are negative (-7 and -3); Carbon takes the far one untested (BoundingSphere.cpp:141-146)
+        // and reports a hit at (2, 0, 0) with t = -3
+        const out = v3(7, 8, 9), t = new Float32Array([ 6 ]);
+        const center = v3(0, 0, 0), radii = v3(2, 1, 1);
+        assert.strictEqual(boundingSphere.intersectEllipsoidRayDistance(out, t, center, radii, v3(5, 0, 0), v3(1, 0, 0)), false);
+        assert.strictEqual(boundingSphere.intersectEllipsoidRay(out, center, radii, v3(5, 0, 0), v3(1, 0, 0)), false);
+        // a miss leaves out and t alone
+        assert.deepStrictEqual(Array.from(out), [ 7, 8, 9 ]);
+        assert.strictEqual(t[0], 6);
+
+        // pointing back at it hits the near side
+        assert.strictEqual(boundingSphere.intersectEllipsoidRayDistance(out, t, center, radii, v3(5, 0, 0), v3(-1, 0, 0)), true);
+        closeToArray(out, [ 2, 0, 0 ]);
+        closeTo(t[0], 3);
+        // starting on the surface and pointing away is a hit at t = 0
+        assert.strictEqual(boundingSphere.intersectEllipsoidRayDistance(out, t, center, radii, v3(2, 0, 0), v3(1, 0, 0)), true);
+        closeToArray(out, [ 2, 0, 0 ]);
+        closeTo(Math.abs(t[0]), 0, 1e-6);
+        // from inside, the exit, with t in units of the direction's length
+        assert.strictEqual(boundingSphere.intersectEllipsoidRayDistance(out, t, center, radii, v3(1, 0, 0), v3(-2, 0, 0)), true);
+        closeToArray(out, [ -2, 0, 0 ]);
+        closeTo(t[0], 1.5);
+
+        // the closest-magnitude variant tests the whole line and still reaches behind the origin
+        assert.strictEqual(boundingSphere.intersectEllipsoidRayClosest(out, center, radii, v3(5, 0, 0), v3(1, 0, 0)), true);
+        closeToArray(out, [ 2, 0, 0 ]);
     });
 
     test("fromPoints encloses every point, for 2, 3, 4 and many points", () =>
