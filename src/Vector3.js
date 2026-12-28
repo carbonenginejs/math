@@ -740,6 +740,176 @@ export class Vector3
     }
 
     /**
+     * Ours: gl-matrix's `vec3.random`, for consumers: a vector of the given length in a direction uniform over the
+     * sphere, from a uniform angle about Z and a uniform z. It draws two numbers from `scalar.lcgRandom01`, so
+     * `scalar.lcgSeed` seeds it.
+     * @meta.cjs
+     * @param {vector3} out
+     * @param {number} [scale=1] The vector's length.
+     * @returns {vector3} out
+     */
+    static random(out, scale = 1)
+    {
+        const r = scalar.lcgRandom01() * 2.0 * Math.PI;
+        const z = scalar.lcgRandom01() * 2.0 - 1.0;
+        const zScale = Math.sqrt(1.0 - z * z) * scale;
+        out[0] = Math.cos(r) * zScale;
+        out[1] = Math.sin(r) * zScale;
+        out[2] = z * scale;
+        return out;
+    }
+
+    /**
+     * Ours: v mirrored in the plane whose unit normal is given: v - 2 * (v . normal) * normal.
+     * Modelled on: Capsule::ReactToCollision (destiny/src/Capsule.cpp:415-416), which turns a velocity about a
+     * collision normal this way.
+     * @meta.cjs
+     * @param {vector3} out - may alias v or normal
+     * @param {vector3} v
+     * @param {vector3} normal Unit length.
+     * @returns {vector3} out
+     */
+    static reflect(out, v, normal)
+    {
+        const nx = normal[0], ny = normal[1], nz = normal[2];
+        const twice = 2.0 * (v[0] * nx + v[1] * ny + v[2] * nz);
+        out[0] = v[0] - twice * nx;
+        out[1] = v[1] - twice * ny;
+        out[2] = v[2] - twice * nz;
+        return out;
+    }
+
+    /**
+     * Ours: the yaw and pitch of a direction, which need not be unit length.
+     * Modelled on: Ball::CalculateYawPitchRoll (destiny/src/Ball.cpp:413-422): yaw is atan2(x, z) and pitch is
+     * -asin(y / length), so +Z is yaw 0, +X is yaw PI / 2 and a direction above the horizon has a negative pitch. A
+     * zero vector gives pitch 0, as there. These are the angles `Quaternion.fromYawPitchRoll` takes: that rotation,
+     * with no roll, turns +Z onto the direction.
+     * @meta.cjs
+     * @param {Float32Array} out Receives [ yaw, pitch ], a vector2, in radians.
+     * @param {vector3} v The direction.
+     * @returns {Float32Array} out
+     */
+    static toYawPitch(out, v)
+    {
+        const x = v[0], y = v[1], z = v[2];
+        const r = Math.sqrt(x * x + y * y + z * z);
+        out[0] = Math.atan2(x, z);
+        out[1] = r > 0.0 ? -Math.asin(Math.min(1.0, Math.max(-1.0, y / r))) : 0.0;
+        return out;
+    }
+
+    /**
+     * Ours: `toYawPitch` with the angles in degrees.
+     * Modelled on: Ball::CalculateYawPitchRoll (destiny/src/Ball.cpp:413-422)
+     * @meta.cjs
+     * @param {Float32Array} out Receives [ yaw, pitch ], a vector2, in degrees.
+     * @param {vector3} v The direction.
+     * @returns {Float32Array} out
+     */
+    static toYawPitchDegrees(out, v)
+    {
+        Vector3.toYawPitch(out, v);
+        out[0] = scalar.radiansToDegrees(out[0]);
+        out[1] = scalar.radiansToDegrees(out[1]);
+        return out;
+    }
+
+    /**
+     * Ours: a point taken through a view-projection matrix into a viewport's pixels and depth.
+     * Modelled on: Tr2Renderer::ProjectWorldToScreen (trinity/trinity/Tr2Renderer.cpp:495-506) and
+     * Vec3TransformByViewport (trinity/trinity/TriViewport.h:81-86). The point is `v * viewProjection`, divided by w
+     * when w is not 0; x maps to the viewport's width from its left and y to its height from its top, +Y up becoming
+     * the top. Depth is minZ + z * (maxZ - minZ), Vec3TransformByViewport's, which `unproject` undoes;
+     * ProjectWorldToScreen's minZ + z * maxZ (Carbon known defect CE-195) agrees with it only when minZ is 0.
+     * @meta.cjs
+     * @param {vector3} out - may alias v
+     * @param {vector3} v The point.
+     * @param {Float32Array} viewProjection Carbon's `view * projection`; `world * view * projection` for a local point.
+     * @param {ArrayLike<number>} viewport [ x, y, width, height, minZ, maxZ ], Tr2Viewport's members in their order.
+     * @returns {vector3} out [ pixel x, pixel y, depth ]
+     */
+    static project(out, v, viewProjection, viewport)
+    {
+        const m = viewProjection;
+        const vx = v[0], vy = v[1], vz = v[2];
+        let x = vx * m[0] + vy * m[4] + vz * m[8] + m[12];
+        let y = vx * m[1] + vy * m[5] + vz * m[9] + m[13];
+        let z = vx * m[2] + vy * m[6] + vz * m[10] + m[14];
+        const w = vx * m[3] + vy * m[7] + vz * m[11] + m[15];
+        if (w !== 0.0)
+        {
+            x /= w;
+            y /= w;
+            z /= w;
+        }
+        out[0] = viewport[0] + viewport[2] * (0.5 + 0.5 * x);
+        out[1] = viewport[1] + viewport[3] * (0.5 - 0.5 * y);
+        out[2] = viewport[4] + z * (viewport[5] - viewport[4]);
+        return out;
+    }
+
+    /**
+     * Ours: a viewport pixel and depth taken back through an inverse view-projection matrix, the inverse of
+     * `project`.
+     * Modelled on: TriVector::PyUnproject (trinity/trinity/TriVector.cpp:363-376). Carbon inverts the matrix on
+     * every call; here the caller passes the inverse. The transform is Carbon's TransformCoord
+     * (math/include/Matrix_inline.h:560-577), so a w of 0 gives the origin.
+     * @meta.cjs
+     * @param {vector3} out - may alias v
+     * @param {vector3} v [ pixel x, pixel y, depth ]
+     * @param {Float32Array} inverseViewProjection The inverse of the matrix `project` takes.
+     * @param {ArrayLike<number>} viewport [ x, y, width, height, minZ, maxZ ], Tr2Viewport's members in their order.
+     * @returns {vector3} out The point.
+     */
+    static unproject(out, v, inverseViewProjection, viewport)
+    {
+        const m = inverseViewProjection;
+        const x = 2.0 * (v[0] - viewport[0]) / viewport[2] - 1.0;
+        const y = 1.0 - 2.0 * (v[1] - viewport[1]) / viewport[3];
+        const z = (v[2] - viewport[4]) / (viewport[5] - viewport[4]);
+        const w = x * m[3] + y * m[7] + z * m[11] + m[15];
+        if (w !== 0.0)
+        {
+            out[0] = (x * m[0] + y * m[4] + z * m[8] + m[12]) / w;
+            out[1] = (x * m[1] + y * m[5] + z * m[9] + m[13]) / w;
+            out[2] = (x * m[2] + y * m[6] + z * m[10] + m[14]) / w;
+        }
+        else
+        {
+            out[0] = 0.0;
+            out[1] = 0.0;
+            out[2] = 0.0;
+        }
+        return out;
+    }
+
+    /**
+     * Ours: the point a + u * (b - a) + v * (c - a), as DirectXMath's `XMVectorBaryCentric`: u and v weight the
+     * second and third points, as the u and v of `geometry.intersectTri` do, so they turn a triangle hit into its
+     * position, normal or any other vertex value.
+     * @meta.cjs
+     * @param {vector3} out - may alias any input
+     * @param {vector3} a The first point, weighted 1 - u - v.
+     * @param {vector3} b The second point, weighted u.
+     * @param {vector3} c The third point, weighted v.
+     * @param {number} u
+     * @param {number} v
+     * @returns {vector3} out
+     */
+    static barycentric(out, a, b, c, u, v)
+    {
+        const ax = a[0], ay = a[1], az = a[2];
+        const x = ax + u * (b[0] - ax) + v * (c[0] - ax);
+        const y = ay + u * (b[1] - ay) + v * (c[1] - ay);
+        const z = az + u * (b[2] - az) + v * (c[2] - az);
+        out[0] = x;
+        out[1] = y;
+        out[2] = z;
+        return out;
+    }
+
+    /**
      * The DirectXMath routines Carbon calls directly on a vector, where Carbon's own maths gives a different result:
      * `rotate` is XMVector3Rotate and `lengthEst` is XMVector3LengthEst (see `directXMath.js`).
      * @type {{rotate: typeof vector3Rotate, lengthEst: typeof vector3LengthEst}}

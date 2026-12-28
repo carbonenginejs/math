@@ -8,6 +8,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "../src/Vector3.js";
+import { Matrix } from "../src/Matrix.js";
+import { Quaternion } from "../src/Quaternion.js";
+import * as geometry from "../src/geometry.js";
+import * as scalar from "../src/scalar.js";
 
 const f32 = Math.fround;
 
@@ -472,4 +476,210 @@ test("forEach visits vectors by stride, offset and count, as gl-matrix's", () =>
     const packed = new Float32Array([ 1, 2, 3, 4, 5, 6 ]);
     Vector3.forEach(packed, 0, 0, 0, double, 3);
     assert.deepEqual(Array.from(packed), [ 3, 6, 9, 12, 15, 18 ]);
+});
+
+// Compares as many components as `expected` has.
+function expectComponentsNear(actual, expected, tolerance = 1e-5)
+{
+    for (let i = 0; i < expected.length; i++)
+    {
+        assert.ok(Math.abs(actual[i] - expected[i]) <= tolerance, `[${i}] expected ${expected[i]}, got ${actual[i]}`);
+    }
+}
+
+test("Vector3.random: gl-matrix's vec3.random over scalar.lcgRandom01", () =>
+{
+    scalar.lcgSeed(1234);
+    const first = Vector3.random(Vector3.create());
+    // two draws: the angle about Z, then z
+    scalar.lcgSeed(1234);
+    const angle = scalar.lcgRandom01() * 2 * Math.PI;
+    const z = scalar.lcgRandom01() * 2 - 1;
+    const zScale = Math.sqrt(1 - z * z);
+    assert.deepEqual(Array.from(first), [ f32(Math.cos(angle) * zScale), f32(Math.sin(angle) * zScale), f32(z) ]);
+
+    const out = Vector3.create();
+    const sum = [ 0, 0, 0 ], sumSq = [ 0, 0, 0 ];
+    const count = 6000;
+    for (let i = 0; i < count; i++)
+    {
+        assert.equal(Vector3.random(out, 2), out);
+        assert.ok(Math.abs(Math.hypot(out[0], out[1], out[2]) - 2) < 1e-5);
+        for (let j = 0; j < 3; j++)
+        {
+            sum[j] += out[j];
+            sumSq[j] += out[j] * out[j];
+        }
+    }
+    // uniform over the sphere: the mean is the centre and each component's square averages scale^2 / 3
+    for (let j = 0; j < 3; j++)
+    {
+        assert.ok(Math.abs(sum[j] / count) < 0.1, `mean ${j}`);
+        assert.ok(Math.abs(sumSq[j] / count - 4 / 3) < 0.1, `mean square ${j}`);
+    }
+});
+
+test("Vector3.reflect: v - 2 (v . n) n", () =>
+{
+    const up = Vector3.fromValues(0, 1, 0);
+    assert.deepEqual(Array.from(Vector3.reflect(Vector3.create(), Vector3.fromValues(1, -2, 3), up)), [ 1, 2, 3 ]);
+    // along the plane: unchanged
+    assert.deepEqual(Array.from(Vector3.reflect(Vector3.create(), Vector3.fromValues(4, 0, -5), up)), [ 4, 0, -5 ]);
+    // head on: turned back
+    assert.deepEqual(Array.from(Vector3.reflect(Vector3.create(), Vector3.fromValues(0, -7, 0), up)), [ 0, 7, 0 ]);
+    // the normal's sign does not matter
+    assert.deepEqual(Array.from(Vector3.reflect(Vector3.create(), Vector3.fromValues(1, -2, 3), Vector3.fromValues(0, -1, 0))), [ 1, 2, 3 ]);
+    // a slanted normal keeps the length
+    const n = Vector3.normalize(Vector3.create(), Vector3.fromValues(1, 1, 0));
+    const r = Vector3.reflect(Vector3.create(), Vector3.fromValues(1, 0, 0), n);
+    expectComponentsNear(r, [ 0, -1, 0 ]);
+    // out may alias v or the normal
+    const v = Vector3.fromValues(1, -2, 3);
+    assert.equal(Vector3.reflect(v, v, up), v);
+    assert.deepEqual(Array.from(v), [ 1, 2, 3 ]);
+    const n2 = Vector3.fromValues(0, 1, 0);
+    Vector3.reflect(n2, Vector3.fromValues(1, -2, 3), n2);
+    assert.deepEqual(Array.from(n2), [ 1, 2, 3 ]);
+});
+
+// The angles, a negative zero read as zero: -asin(0) is -0, in Carbon too.
+const angles = (out) => Array.from(out, (value) => value + 0);
+
+test("Vector3.toYawPitch: Carbon's signs, yaw atan2(x, z) and pitch -asin(y / r)", () =>
+{
+    const out = new Float32Array(2);
+    assert.equal(Vector3.toYawPitch(out, Vector3.fromValues(0, 0, 1)), out);
+    assert.deepEqual(angles(out), [ 0, 0 ]);
+    assert.deepEqual(angles(Vector3.toYawPitch(out, Vector3.fromValues(5, 0, 0))), [ f32(Math.PI / 2), 0 ]);
+    assert.deepEqual(angles(Vector3.toYawPitch(out, Vector3.fromValues(-5, 0, 0))), [ f32(-Math.PI / 2), 0 ]);
+    assert.deepEqual(angles(Vector3.toYawPitch(out, Vector3.fromValues(0, 0, -2))), [ f32(Math.PI), 0 ]);
+    // up is a negative pitch, down a positive one
+    assert.deepEqual(angles(Vector3.toYawPitch(out, Vector3.fromValues(0, 3, 0))), [ 0, f32(-Math.PI / 2) ]);
+    assert.deepEqual(angles(Vector3.toYawPitch(out, Vector3.fromValues(0, -3, 0))), [ 0, f32(Math.PI / 2) ]);
+    assert.deepEqual(angles(Vector3.toYawPitch(out, Vector3.fromValues(0, 1, 1))), [ 0, f32(-Math.PI / 4) ]);
+    // a zero vector has no direction: pitch 0, and atan2(0, 0) is 0
+    assert.deepEqual(angles(Vector3.toYawPitch(out, Vector3.create())), [ 0, 0 ]);
+});
+
+test("Vector3.toYawPitch gives the angles Quaternion.fromYawPitchRoll takes", () =>
+{
+    const directions = [ [ 1, 2, 3 ], [ -4, 1, 0.5 ], [ 0.2, -0.9, -0.3 ], [ -1, -1, -1 ], [ 0, 0, 7 ] ];
+    const angles = new Float32Array(2), q = Quaternion.create(), turned = Vector3.create(), unit = Vector3.create();
+    for (let i = 0; i < directions.length; i++)
+    {
+        Vector3.toYawPitch(angles, directions[i]);
+        Quaternion.fromYawPitchRoll(q, angles[0], angles[1], 0);
+        Vector3.transformQuat(turned, Vector3.Z_AXIS, q);
+        Vector3.normalize(unit, directions[i]);
+        expectComponentsNear(turned, unit, 1e-6);
+    }
+});
+
+test("Vector3.toYawPitchDegrees is toYawPitch in degrees", () =>
+{
+    const out = new Float32Array(2);
+    assert.equal(Vector3.toYawPitchDegrees(out, Vector3.fromValues(5, 0, 0)), out);
+    assert.deepEqual(angles(out), [ 90, 0 ]);
+    assert.deepEqual(angles(Vector3.toYawPitchDegrees(out, Vector3.fromValues(0, 3, 0))), [ 0, -90 ]);
+    assert.deepEqual(angles(Vector3.toYawPitchDegrees(out, Vector3.fromValues(0, 0, -1))), [ 180, 0 ]);
+    expectComponentsNear(Vector3.toYawPitchDegrees(out, Vector3.fromValues(-1, -1, 0)), [ -90, 45 ], 1e-4);
+});
+
+test("Vector3.project: Carbon's viewport mapping", () =>
+{
+    const identity = Matrix.identity(Matrix.create());
+    const viewport = [ 10, 20, 200, 100, 0, 1 ];
+    // the centre of clip space is the centre of the viewport
+    assert.deepEqual(Array.from(Vector3.project(Vector3.create(), Vector3.fromValues(0, 0, 0.5), identity, viewport)), [ 110, 70, 0.5 ]);
+    // +X is the right edge and +Y the top, which is the smaller pixel y
+    assert.deepEqual(Array.from(Vector3.project(Vector3.create(), Vector3.fromValues(1, 1, 0), identity, viewport)), [ 210, 20, 0 ]);
+    assert.deepEqual(Array.from(Vector3.project(Vector3.create(), Vector3.fromValues(-1, -1, 1), identity, viewport)), [ 10, 120, 1 ]);
+    // outside the frustum it is not clamped
+    assert.deepEqual(Array.from(Vector3.project(Vector3.create(), Vector3.fromValues(2, 0, 0), identity, viewport)), [ 310, 70, 0 ]);
+    // depth spans minZ to maxZ, Vec3TransformByViewport's mapping, not ProjectWorldToScreen's minZ + z * maxZ
+    const depth = Vector3.project(Vector3.create(), Vector3.fromValues(0, 0, 0.5), identity, [ 0, 0, 100, 100, 0.2, 0.8 ]);
+    assert.deepEqual(Array.from(depth), [ 50, 50, 0.5 ]);
+    // the divide by w
+    const scaled = Matrix.identity(Matrix.create());
+    scaled[15] = 2;
+    assert.deepEqual(Array.from(Vector3.project(Vector3.create(), Vector3.fromValues(1, 1, 1), scaled, viewport)), [ 160, 45, 0.5 ]);
+    // a w of 0 is left undivided, as in ProjectWorldToScreen
+    const flat = Matrix.identity(Matrix.create());
+    flat[15] = 0;
+    assert.deepEqual(Array.from(Vector3.project(Vector3.create(), Vector3.fromValues(1, -1, 0.25), flat, viewport)), [ 210, 120, 0.25 ]);
+    // out may alias v
+    const v = Vector3.fromValues(1, 1, 0);
+    assert.equal(Vector3.project(v, v, identity, viewport), v);
+    assert.deepEqual(Array.from(v), [ 210, 20, 0 ]);
+});
+
+test("Vector3.project and unproject through a camera", () =>
+{
+    const view = Matrix.lookAt(Matrix.create(), Vector3.fromValues(0, 0, -10), Vector3.create(), Vector3.fromValues(0, 1, 0));
+    const projection = Matrix.perspectiveZO(Matrix.create(), 1, 2, 1, 100);
+    // Carbon's view * projection
+    const viewProjection = Matrix.multiply(Matrix.create(), view, projection);
+    const inverse = Matrix.invert(Matrix.create(), viewProjection);
+    const viewport = [ 10, 20, 200, 100, 0.2, 0.8 ];
+
+    // the point the camera looks at lands in the middle of the viewport
+    const centre = Vector3.project(Vector3.create(), Vector3.create(), viewProjection, viewport);
+    expectComponentsNear(centre, [ 110, 70 ], 1e-4);
+    assert.ok(centre[2] > 0.2 && centre[2] < 0.8);
+    // a point above it lands higher on screen, which is a smaller pixel y
+    const above = Vector3.project(Vector3.create(), Vector3.fromValues(0, 2, 0), viewProjection, viewport);
+    assert.ok(Math.abs(above[0] - 110) < 1e-4 && above[1] < 70);
+    // a point behind the camera has a negative w and still divides
+    const behind = Vector3.project(Vector3.create(), Vector3.fromValues(0, 0, -20), viewProjection, viewport);
+    assert.ok(Number.isFinite(behind[2]));
+
+    const points = [ [ 1, 2, 3 ], [ -4, 0.5, 20 ], [ 0, 0, 0 ], [ 3, -3, -5 ] ];
+    const screen = Vector3.create(), back = Vector3.create();
+    for (let i = 0; i < points.length; i++)
+    {
+        Vector3.project(screen, points[i], viewProjection, viewport);
+        assert.equal(Vector3.unproject(back, screen, inverse, viewport), back);
+        expectComponentsNear(back, points[i], 2e-3);
+    }
+});
+
+test("Vector3.unproject: Carbon's viewport mapping", () =>
+{
+    const identity = Matrix.identity(Matrix.create());
+    const viewport = [ 10, 20, 200, 100, 0.2, 0.8 ];
+    expectComponentsNear(Vector3.unproject(Vector3.create(), Vector3.fromValues(110, 70, 0.5), identity, viewport), [ 0, 0, 0.5 ], 1e-6);
+    expectComponentsNear(Vector3.unproject(Vector3.create(), Vector3.fromValues(210, 20, 0.2), identity, viewport), [ 1, 1, 0 ], 1e-6);
+    expectComponentsNear(Vector3.unproject(Vector3.create(), Vector3.fromValues(10, 120, 0.8), identity, viewport), [ -1, -1, 1 ], 1e-6);
+    // a w of 0 gives the origin, as Carbon's TransformCoord does
+    const flat = Matrix.identity(Matrix.create());
+    flat[15] = 0;
+    assert.deepEqual(Array.from(Vector3.unproject(Vector3.fromValues(9, 9, 9), Vector3.fromValues(210, 20, 0.5), flat, viewport)), [ 0, 0, 0 ]);
+    // out may alias v
+    const v = Vector3.fromValues(210, 20, 0.2);
+    assert.equal(Vector3.unproject(v, v, identity, viewport), v);
+    expectComponentsNear(v, [ 1, 1, 0 ], 1e-6);
+});
+
+test("Vector3.barycentric: u and v are geometry.intersectTri's", () =>
+{
+    const a = Vector3.fromValues(0, 0, 5), b = Vector3.fromValues(4, 0, 5), c = Vector3.fromValues(0, 8, 5);
+    assert.deepEqual(Array.from(Vector3.barycentric(Vector3.create(), a, b, c, 0, 0)), [ 0, 0, 5 ]);
+    assert.deepEqual(Array.from(Vector3.barycentric(Vector3.create(), a, b, c, 1, 0)), [ 4, 0, 5 ]);
+    assert.deepEqual(Array.from(Vector3.barycentric(Vector3.create(), a, b, c, 0, 1)), [ 0, 8, 5 ]);
+    assert.deepEqual(Array.from(Vector3.barycentric(Vector3.create(), a, b, c, 0.25, 0.5)), [ 1, 4, 5 ]);
+    // outside the triangle it extrapolates
+    assert.deepEqual(Array.from(Vector3.barycentric(Vector3.create(), a, b, c, 0, -0.5)), [ 0, -4, 5 ]);
+    // a degenerate triangle gives its one point
+    assert.deepEqual(Array.from(Vector3.barycentric(Vector3.create(), b, b, b, 0.3, 0.4)), [ 4, 0, 5 ]);
+
+    // a ray's hit point, rebuilt from the u and v intersectTri reports
+    const hit = new Float32Array(3);
+    const rayPos = Vector3.fromValues(1, 2, 0), rayDir = Vector3.fromValues(0, 0, 1);
+    assert.equal(geometry.intersectTri(hit, a, b, c, rayPos, rayDir), true);
+    expectComponentsNear(Vector3.barycentric(Vector3.create(), a, b, c, hit[0], hit[1]), [ 1, 2, 5 ], 1e-6);
+    assert.equal(hit[2], 5);
+
+    // out may alias an input
+    assert.equal(Vector3.barycentric(b, a, b, c, 0.25, 0.5), b);
+    assert.deepEqual(Array.from(b), [ 1, 4, 5 ]);
 });
