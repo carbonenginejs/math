@@ -641,7 +641,7 @@ export class AxisAlignedBox
      * through the box reports false; and it returns `minT < maxT` alone, so a box wholly behind the ray's origin
      * reports a hit. We scale each axis by its own inverse direction component, as IntersectAxisAlignedBoxRay does
      * (trinity/trinity/Utilities/BoundingBox.cpp:307-310), and also require maxT >= 0, as the BVH's slab test does
-     * (trinity/trinity/Utilities/BVH.cpp:194).
+     * (trinity/trinity/Utilities/BVH.cpp:190).
      * The entry point is still origin + minT * direction, so it is behind the origin when the ray starts inside
      * the box, and it is written on a miss too. `Ray.intersectBox` is the exact test with a hit record.
      * @param {Float32Array} outIntersection - vec3
