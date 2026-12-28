@@ -19,6 +19,7 @@ export * from "./Float_16.js";
 export * from "./Matrix.js";
 export * from "./Matrix3.js";
 export * from "./Matrix4d.js";
+export * from "./Vector3d.js";
 export * from "./Plane.js";
 export * from "./Quaternion.js";
 export * from "./Ray.js";

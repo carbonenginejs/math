@@ -25,6 +25,7 @@
     "./Matrix": "./src/Matrix.js",
     "./Matrix3": "./src/Matrix3.js",
     "./Matrix4d": "./src/Matrix4d.js",
+    "./Vector3d": "./src/Vector3d.js",
     "./Plane": "./src/Plane.js",
     "./Quaternion": "./src/Quaternion.js",
     "./Ray": "./src/Ray.js",

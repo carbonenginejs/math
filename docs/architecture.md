@@ -18,6 +18,7 @@ that needs it. It imports nothing but its own modules.
 | `Plane`, `Sphere`, `AxisAlignedBox`, `AxisAlignedEllipsoid`, `Ray` | `math` | the classes of the same names |
 | `Color`, `Float_16`, `Vector2_16`, `Vector3_16`, `Vector4_16` | `math` | `Color`; the half-precision float and vectors |
 | `Matrix4d`, `TriPerlinNoise` | `trinity/include/TriMath.h` | the double-precision matrix functions; one-dimensional Perlin noise |
+| `Vector3d` | `destiny/src/Vector3d.h` | Destiny's double-precision vector, a `Float64Array` |
 | `Float4x3` | `trinity/Utilities/MatrixUtils.h` | the 3x4 bone matrix |
 | `scalar` | `trinity/include/TriMath.h`, `trinity/TriUtil.h` | maths on plain numbers: TriMath's typeless functions and constants, the gamma conversions, and ours: the degree conversions and `dwordToFloat` |
 | `boundingBox`, `boundingSphere` | `trinity/Utilities` | the bounding helpers |
@@ -50,7 +51,7 @@ The barrel (`@carbonenginejs/math`) exports every module but `random`, which has
   rounds where Carbon stores a `float`: a value type such as a `Vector3` or `Matrix`, or a `float` local. A
   `"float32"` request throws `CARBON_FLOAT32_UNAVAILABLE`: native float agreement is not established.
 - **Exactness of the random engine.** `random.mt19937` reproduces the native engine's sequence for every seed.
-- **Temporaries.** `Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Matrix`, `Plane`, `AxisAlignedBox`, `Sphere` and
-  `Ray` have `alloc` and `unalloc` (and `Vector3.unallocMany`): ours, not Carbon's. Carbon keeps temporaries on the
+- **Temporaries.** `Vector2`, `Vector3`, `Vector3d`, `Vector4`, `Quaternion`, `Matrix`, `Plane`, `AxisAlignedBox`,
+  `Sphere` and `Ray` have `alloc` and `unalloc` (and `Vector3.unallocMany`): ours, not Carbon's. Carbon keeps temporaries on the
   stack as value types; JavaScript has none, so a hot path takes scratch from a pool and hands it back. A pooled
   value holds whatever it last held.
