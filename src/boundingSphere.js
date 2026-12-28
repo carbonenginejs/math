@@ -198,14 +198,13 @@ export function intersectAxisAlignedBox(sphere, minBounds, maxBounds)
 
 /**
  * Carbon: IntersectEllipsoidRay( Vector3& out, center, radii, rayOrigin, rayDir ) (BoundingSphere.cpp:121-125)
- * Forwards to intersectEllipsoidRayDistance with a discarded t, as Carbon does, so it carries that function's fix
- * (Carbon known defect CE-510): an ellipsoid wholly behind the ray's origin is a miss.
+ * Forwards to intersectEllipsoidRayDistance with a discarded t, as Carbon does.
  * @param {Float32Array} out - receives the hit point
  * @param {Float32Array} ellipsoidCenter
  * @param {Float32Array} ellipsoidRadii
  * @param {Float32Array} rayOrigin
  * @param {Float32Array} rayDir
- * @returns {boolean} false when the ray misses (out untouched)
+ * @returns {boolean}
  */
 export function intersectEllipsoidRay(out, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir)
 {
@@ -214,10 +213,10 @@ export function intersectEllipsoidRay(out, ellipsoidCenter, ellipsoidRadii, rayO
 
 /**
  * Carbon: IntersectEllipsoidRay( Vector3& out, float& t, center, radii, rayOrigin, rayDir ) (BoundingSphere.cpp:127-148)
- * The nearer non-negative ray parameter, else the farther one: a ray from inside gives its exit.
- * Fix (BoundingSphere.cpp:141-146; Carbon known defect CE-510): when the near root is negative Carbon takes the
- * far root without testing it, so an ellipsoid wholly behind the ray's origin reports a hit, with a negative t
- * and a point behind the origin. We return false when the far root is negative too.
+ * The nearer non-negative ray parameter, else the farther one.
+ * Quirk (BoundingSphere.cpp:141-146; Carbon known defect CE-510): the far root is taken untested, so an ellipsoid
+ * wholly behind the ray's origin is a hit with a negative t. Carbon's GetImpactPosition accepts t from -1 to 1
+ * (EveSpaceObject2.cpp:2929-2931) and relies on it; Ray.intersectEllipsoid is the forward-only test.
  * Adapted: Carbon's `float& t` output is a caller-owned one-float array, since JS has no
  * float references and the return value is already the hit flag.
  * @param {Float32Array} out - receives the hit point
@@ -226,7 +225,7 @@ export function intersectEllipsoidRay(out, ellipsoidCenter, ellipsoidRadii, rayO
  * @param {Float32Array} ellipsoidRadii
  * @param {Float32Array} rayOrigin
  * @param {Float32Array} rayDir
- * @returns {boolean} false when the ray misses (out and t untouched)
+ * @returns {boolean} false when the ray's line misses (out and t untouched)
  */
 export function intersectEllipsoidRayDistance(out, t, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir)
 {
@@ -239,11 +238,8 @@ export function intersectEllipsoidRayDistance(out, t, ellipsoidCenter, ellipsoid
     let tValue = f32(-pq - vsvv);
     if (tValue < 0)
     {
+        // Quirk (BoundingSphere.cpp:141-146; Carbon known defect CE-510): the far root is not tested.
         tValue = f32(pq - vsvv);
-        if (tValue < 0)
-        {
-            return false;
-        }
     }
     t[0] = tValue;
     rayPoint(out, f32(tValue), rayOrigin, rayDir);
@@ -252,10 +248,9 @@ export function intersectEllipsoidRayDistance(out, t, ellipsoidCenter, ellipsoid
 
 /**
  * Carbon: IntersectEllipsoidRayClosest (BoundingSphere.cpp:150-170)
- * The ray parameter of smaller magnitude, which may be behind the origin: this tests the ray's whole line and
- * gives the surface point nearest the origin. Carbon known defect CE-510's fix does not reach it. Its one Carbon
- * caller, EveEllipsoidVolume::GetIntensity (trinity/trinity/Eve/Volume/EveEllipsoidVolume.cpp:91-97), starts
- * inside the outer ellipsoid and needs the nearer surface point on either side.
+ * The ray parameter of smaller magnitude, which may be behind the origin: a line test by design. Its one Carbon
+ * caller, EveEllipsoidVolume::GetIntensity (EveEllipsoidVolume.cpp:91-97), starts inside the outer ellipsoid and
+ * needs the nearer surface point on either side.
  * @param {Float32Array} out - receives the hit point
  * @param {Float32Array} ellipsoidCenter
  * @param {Float32Array} ellipsoidRadii

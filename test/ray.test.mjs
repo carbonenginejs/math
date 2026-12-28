@@ -540,7 +540,8 @@ describe("Ray intersections", () =>
         for (let n = 0; n < 200; n++)
         {
             const ray = Ray.fromValues(value(), value(), value(), value(), value(), value());
-            const expected = intersectEllipsoidRayDistance(point, t, center, radii, ray.subarray(0, 3), ray.subarray(3, 6));
+            // the port also hits an ellipsoid behind the ray (Carbon known defect CE-510); the Ray test does not
+            const expected = intersectEllipsoidRayDistance(point, t, center, radii, ray.subarray(0, 3), ray.subarray(3, 6)) && t[0] >= 0;
             assert.equal(Ray.intersectEllipsoid(hit, ray, center, radii), expected, `ray ${n}`);
             assert.equal(Ray.intersectsEllipsoid(ray, center, radii), expected, `ray ${n}`);
             if (expected)

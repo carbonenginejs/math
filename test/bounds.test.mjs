@@ -225,17 +225,16 @@ describe("boundingSphere", () =>
         assert.strictEqual(boundingSphere.intersectEllipsoidRay(out, v3(0, 0, 0), v3(1, 1, 1), v3(-5, 3, 0), v3(1, 0, 0)), false);
     });
 
-    test("ellipsoid rays: an ellipsoid wholly behind the ray is a miss (Carbon known defect CE-510, fixed)", () =>
+    test("ellipsoid rays: an ellipsoid wholly behind the ray is a hit (Carbon known defect CE-510, reproduced)", () =>
     {
         // both roots are negative (-7 and -3); Carbon takes the far one untested (BoundingSphere.cpp:141-146)
-        // and reports a hit at (2, 0, 0) with t = -3
+        // and reports a hit at (2, 0, 0) with t = -3, which GetImpactPosition accepts
         const out = v3(7, 8, 9), t = new Float32Array([ 6 ]);
         const center = v3(0, 0, 0), radii = v3(2, 1, 1);
-        assert.strictEqual(boundingSphere.intersectEllipsoidRayDistance(out, t, center, radii, v3(5, 0, 0), v3(1, 0, 0)), false);
-        assert.strictEqual(boundingSphere.intersectEllipsoidRay(out, center, radii, v3(5, 0, 0), v3(1, 0, 0)), false);
-        // a miss leaves out and t alone
-        assert.deepStrictEqual(Array.from(out), [ 7, 8, 9 ]);
-        assert.strictEqual(t[0], 6);
+        assert.strictEqual(boundingSphere.intersectEllipsoidRayDistance(out, t, center, radii, v3(5, 0, 0), v3(1, 0, 0)), true);
+        closeToArray(out, [ 2, 0, 0 ]);
+        closeTo(t[0], -3);
+        assert.strictEqual(boundingSphere.intersectEllipsoidRay(out, center, radii, v3(5, 0, 0), v3(1, 0, 0)), true);
 
         // pointing back at it hits the near side
         assert.strictEqual(boundingSphere.intersectEllipsoidRayDistance(out, t, center, radii, v3(5, 0, 0), v3(-1, 0, 0)), true);
