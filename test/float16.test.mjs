@@ -115,6 +115,28 @@ test("Float16.ExhaustiveDecodeEncodeRoundTrip (JS-added)", () =>
     }
 });
 
+test("Float16.DecodingIEEE (JS-added)", () =>
+{
+    const ieee = Float_16.float16To32IEEE;
+    assert.equal(ieee(0x3c00), 1);
+    assert.equal(ieee(0xc000), -2);
+    assert.equal(ieee(0x3555), 0.333251953125);
+    assert.equal(ieee(0x7bff), 65504);
+    assert.equal(ieee(0x0001), 2 ** -24);
+    assert.ok(Object.is(ieee(0x8000), -0));
+    // An all-ones exponent is infinity, or NaN with a fraction; Carbon's own half decodes these as numbers or NaN.
+    assert.equal(ieee(0x7c00), Infinity);
+    assert.equal(ieee(0xfc00), -Infinity);
+    assert.ok(Number.isNaN(ieee(0x7e00)));
+    assert.notEqual(to32(0x7c00), Infinity);
+    // Every finite half decodes as Carbon's does.
+    for (let word = 0; word < 0x10000; word++)
+    {
+        if (((word >> 10) & 0x1f) === 0x1f) continue;
+        assert.ok(Object.is(ieee(word), to32(word)), "word " + word);
+    }
+});
+
 test("Float16.PackedVectors (JS-added)", () =>
 {
     const v2 = Vector2_16.set(Vector2_16.create(), 1, -2);

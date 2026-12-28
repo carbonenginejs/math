@@ -148,6 +148,22 @@ export class Float_16
         return f32(sgn * Math.pow(2, e - 15) * (1 + m / 1024));
     } // Float16.cpp:179
 
+    /**
+     * Ours: decodes an IEEE 754 binary16 half: an all-ones exponent is infinity, or NaN with a fraction. For
+     * callers whose donor converts as IEEE (D3DX, Granny); Carbon's own half is `float16To32`.
+     * @meta.cjs
+     * @param {number} value Packed uint16 value.
+     * @returns {number} The float.
+     */
+    static float16To32IEEE(value)
+    {
+        const sign = value & 0x8000 ? -1 : 1, exponent = (value >> 10) & 0x1f, fraction = value & 0x3ff;
+
+        if (exponent === 0x1f) return fraction === 0 ? sign * Infinity : NaN;
+        if (exponent === 0) return sign * fraction * 2 ** -24;
+        return sign * (0x400 + fraction) * 2 ** (exponent - 25);
+    }
+
     /** Compares two halves for exact bit equality */
     static exactEquals(a, b)
     {
