@@ -293,9 +293,11 @@ export class Color
      * Carbon: HSVtoRGB (trinity/trinity/TriColor.cpp:11-66), the static helper behind TriColor::SetHSV
      * Converts hue in degrees [0, 360] and saturation and value in [0, 1] to r, g and b in [0, 1]. Writes r, g and
      * b only: out's alpha is left alone, as SetHSV leaves it when given no alpha. A saturation of exactly 0 becomes
-     * 0.000000001f instead of taking a grey path, as Carbon's commented-out early return leaves it. A hue of exactly
-     * 360 takes the last sector with no fraction and gives magenta ( v, p, v ), not red, as Carbon has it. Hue is in
+     * 0.000000001f instead of taking a grey path, as Carbon's commented-out early return leaves it. Hue is in
      * degrees because Carbon's is.
+     * Fix (TriColor.cpp:28-29, :61-65; Carbon known defect CE-507): at a hue of 360 Carbon's sector is 6, which
+     * falls to the sector-5 default branch with no fraction and returns ( v, p, v ), magenta. Here the sector is
+     * taken modulo 6, so 360 gives red, as 0 does, and hues above 360 wrap.
      * @param {Float32Array} out - receives r, g and b; may alias hsv
      * @param {Float32Array} hsv - [ hue, saturation, value ]
      * @returns {Float32Array} out
@@ -309,8 +311,9 @@ export class Color
             s = f32(0.000000001);
         }
         h = f32(h / 60); // sector 0 to 5
-        const i = Math.floor(h);
-        const f = f32(h - i); // factorial part of h
+        const sector = Math.floor(h);
+        const i = sector % 6;
+        const f = f32(h - sector); // factorial part of h
         const p = f32(v * f32(1 - s));
         const q = f32(v * f32(1 - f32(s * f)));
         const t = f32(v * f32(1 - f32(s * f32(1 - f))));

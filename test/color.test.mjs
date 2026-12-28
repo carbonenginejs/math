@@ -220,8 +220,10 @@ test("Color.fromHSV follows HSVtoRGB's six sectors", () =>
     assert.deepEqual(rgb(180, 1, 1), [0, 1, 1]);
     assert.deepEqual(rgb(240, 1, 1), [0, 0, 1]);
     assert.deepEqual(rgb(300, 1, 1), [1, 0, 1]);
-    // exactly 360 lands in the default sector with f = 0, so q = v: magenta, not red, as Carbon has it
-    assert.deepEqual(rgb(360, 1, 1), [1, 0, 1]);
+    // the sector is taken modulo 6 (the fix for CE-507): 360 is red, as 0 is, and hues above 360 wrap
+    assert.deepEqual(rgb(360, 1, 1), [1, 0, 0]);
+    assert.deepEqual(rgb(480, 1, 1), [0, 1, 0]);
+    assert.deepEqual(rgb(570, 0.5, 0.5), [0.25, 0.375, 0.5]);
     assert.deepEqual(rgb(210, 0.5, 0.5), [0.25, 0.375, 0.5]);
 
     // saturation 0 is nudged to 1e-9f, which float arithmetic absorbs: grey
