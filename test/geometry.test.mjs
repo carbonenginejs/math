@@ -86,3 +86,52 @@ test("a generated frame packs and decodes", () =>
     almostEqualArray(decoded.B, [ 0, 1, 0 ], 1e-5);
     almostEqualArray(decoded.N, [ 0, 0, 1 ], 1e-5);
 });
+
+test("intersectTri follows Carbon's IntersectTri", () =>
+{
+    const
+        v0 = new Float32Array([ 0, 0, 0 ]),
+        v1 = new Float32Array([ 4, 0, 0 ]),
+        v2 = new Float32Array([ 0, 4, 0 ]),
+        out = new Float32Array(3);
+
+    // a hit: u weighs vertex1, v weighs vertex2, dist is along the ray
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 1, 2, 5 ], [ 0, 0, -1 ]), true);
+    almostEqualArray(out, [ 0.25, 0.5, 5 ]);
+
+    // the hit point is the same from the barycentric weights and from the ray
+    const
+        pos = [ 0.5, 0.25, 3 ],
+        dir = [ 0.1, 0.2, -1 ];
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, pos, dir), true);
+    for (let c = 0; c < 3; c++)
+    {
+        const
+            onTriangle = v0[c] + out[0] * (v1[c] - v0[c]) + out[1] * (v2[c] - v0[c]),
+            onRay = pos[c] + out[2] * dir[c];
+        assert.ok(Math.abs(onTriangle - onRay) <= 1e-5, `${c}: ${onTriangle} against ${onRay}`);
+    }
+
+    // dist is in units of rayDir's length
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 1, 2, 5 ], [ 0, 0, -2 ]), true);
+    almostEqualArray(out, [ 0.25, 0.5, 2.5 ]);
+
+    // both faces hit: Carbon does not cull
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 1, 2, -5 ], [ 0, 0, 1 ]), true);
+    almostEqualArray(out, [ 0.25, 0.5, 5 ]);
+
+    // misses leave out alone: outside u, outside v, outside u + v, behind the start, parallel
+    out.set([ 7, 8, 9 ]);
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ -1, 1, 5 ], [ 0, 0, -1 ]), false);
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 1, -1, 5 ], [ 0, 0, -1 ]), false);
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 3, 3, 5 ], [ 0, 0, -1 ]), false);
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 1, 2, 5 ], [ 0, 0, 1 ]), false);
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 1, 2, 5 ], [ 1, 0, 0 ]), false);
+    assert.deepEqual(Array.from(out), [ 7, 8, 9 ]);
+
+    // the edges and corners are inside
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 0, 0, 1 ], [ 0, 0, -1 ]), true);
+    almostEqualArray(out, [ 0, 0, 1 ]);
+    assert.equal(geometry.intersectTri(out, v0, v1, v2, [ 2, 2, 1 ], [ 0, 0, -1 ]), true);
+    almostEqualArray(out, [ 0.5, 0.5, 1 ]);
+});

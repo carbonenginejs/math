@@ -23,7 +23,7 @@ that needs it. It imports nothing but its own modules.
 | `scalar` | `trinity/include/TriMath.h`, `trinity/TriUtil.h` | maths on plain numbers: TriMath's typeless functions and constants, the gamma conversions, and ours: the degree conversions and `dwordToFloat` |
 | `boundingBox`, `boundingSphere` | `trinity/Utilities` | the bounding helpers |
 | `tangents` | `mesh/include/cmf/tangents.h` | tangent packing (`packTangents`, `unpackTangents`, `TangentCompression`), and ours: the format readers' four-angle frame helpers (`packFrames`, `decodeFrame`, `unpackMesh`) |
-| `geometry` | ours | the format readers' mesh helpers: face normals, generated normals, tangents and binormals, bounds |
+| `geometry` | ours; `trinity/Utilities/GeometryUtils.h` | the format readers' mesh helpers: face normals, generated normals, tangents and binormals, bounds; Carbon's ray and triangle test, `intersectTri` |
 | `Matrix3` | ours | a 3x3 matrix, which Carbon's maths has none of: `create`, `copy`, `clone` |
 | `directXMath` | DirectXMath | the DirectXMath routines Carbon calls directly: `vector3Rotate` |
 | `initialize` | ours | `initializeMath`, which selects the precision once |

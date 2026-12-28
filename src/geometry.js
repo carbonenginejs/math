@@ -3,6 +3,7 @@
 // They take plain or typed arrays and keep their arithmetic exactly: the vector operations they had from gl-matrix
 // (cross, a length as the square root of the summed squares, a normalize through the reciprocal square root) are
 // written out, so every result is what it was.
+// One function is Carbon's: `intersectTri`, the ray and triangle test from trinity's GeometryUtils.
 
 function validatePositions(positions)
 {
@@ -426,3 +427,77 @@ export function generateBiNormals(normals, tangents, options = {})
 
     return binormals;
 }
+
+/**
+ * Carbon: IntersectTri (trinity/trinity/Utilities/GeometryUtils.cpp:298-342)
+ * Ray against triangle, the Möller–Trumbore algorithm, in Carbon's float steps. Both faces hit; a hit behind the
+ * ray's start (dist below 0) does not. dist is in units of rayDir's length, and u and v are the barycentric
+ * weights of vertex1 and vertex2.
+ * Adapted: Carbon's `float& u, float& v, float& dist` outputs are one caller-owned array, since JS has no float
+ * references and the return value is already the hit flag.
+ * @param {Float32Array} out Receives [ u, v, dist ] on a hit; untouched on a miss.
+ * @param {ArrayLike<number>} vertex0 First triangle vertex.
+ * @param {ArrayLike<number>} vertex1 Second triangle vertex.
+ * @param {ArrayLike<number>} vertex2 Third triangle vertex.
+ * @param {ArrayLike<number>} rayPos Ray start.
+ * @param {ArrayLike<number>} rayDir Ray direction.
+ * @returns {boolean} True on a hit.
+ */
+export function intersectTri(out, vertex0, vertex1, vertex2, rayPos, rayDir)
+{
+    const f = Math.fround;
+    const
+        v0x = vertex0[0], v0y = vertex0[1], v0z = vertex0[2],
+        dx = rayDir[0], dy = rayDir[1], dz = rayDir[2];
+
+    // Vector3 e1 = vertex1 - vertex0, e2 = vertex2 - vertex0
+    const
+        e1x = f(vertex1[0] - v0x), e1y = f(vertex1[1] - v0y), e1z = f(vertex1[2] - v0z),
+        e2x = f(vertex2[0] - v0x), e2y = f(vertex2[1] - v0y), e2z = f(vertex2[2] - v0z);
+
+    // Vector3 a = Cross( rayDir, e2 )
+    const
+        ax = f(f(dy * e2z) - f(dz * e2y)),
+        ay = f(f(dz * e2x) - f(dx * e2z)),
+        az = f(f(dx * e2y) - f(dy * e2x));
+
+    const det = f(f(f(e1x * ax) + f(e1y * ay)) + f(e1z * az));
+    if (Math.abs(det) < FLT_MIN)
+    {
+        return false;
+    }
+    const invDet = f(1 / det);
+
+    // Vector3 t0 = rayPos - vertex0
+    const t0x = f(rayPos[0] - v0x), t0y = f(rayPos[1] - v0y), t0z = f(rayPos[2] - v0z);
+    const uu = f(f(f(f(t0x * ax) + f(t0y * ay)) + f(t0z * az)) * invDet);
+    if (uu < 0 || uu > 1)
+    {
+        return false;
+    }
+
+    // Vector3 b = Cross( t0, e1 )
+    const
+        bx = f(f(t0y * e1z) - f(t0z * e1y)),
+        by = f(f(t0z * e1x) - f(t0x * e1z)),
+        bz = f(f(t0x * e1y) - f(t0y * e1x));
+    const vv = f(f(f(f(dx * bx) + f(dy * by)) + f(dz * bz)) * invDet);
+    if (vv < 0 || f(uu + vv) > 1)
+    {
+        return false;
+    }
+
+    const t = f(f(f(f(e2x * bx) + f(e2y * by)) + f(e2z * bz)) * invDet);
+    if (t < 0)
+    {
+        return false;
+    }
+
+    out[0] = uu;
+    out[1] = vv;
+    out[2] = t;
+    return true;
+} // GeometryUtils.cpp:298
+
+/** std::numeric_limits<float>::min(), the smallest normal float. */
+const FLT_MIN = 1.1754943508222875e-38;
