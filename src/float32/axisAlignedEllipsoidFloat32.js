@@ -2,6 +2,7 @@
 
 import { AxisAlignedBox } from "../AxisAlignedBox.js";
 import { AxisAlignedEllipsoid } from "../AxisAlignedEllipsoid.js";
+import { axisAlignedBoxFloat32 } from "./axisAlignedBoxFloat32.js";
 
 /** Internal float32 ellipsoid kernels, pending complete precision-table selection. */
 export const axisAlignedEllipsoidFloat32 = { fromBox, isPointInside, includePoint, includeBox, includeSphere, scaleScalar };
@@ -81,6 +82,9 @@ function includePoint(e, point)
 /**
  * Carbon: AxisAlignedEllipsoid::IncludeBox (math/include/AxisAlignedEllipsoid_inline.h:77-93)
  * Keeps native containment order and rounded box reconstruction.
+ * Fix (AxisAlignedEllipsoid_inline.h:84-86; Carbon known defect CE-371): Carbon shrinks the ellipsoid's box with
+ * AxisAlignedBox::Scale, which multiplies min and max (AxisAlignedBox_inline.h:154-162), so the box shrinks about
+ * the origin and an off-centre ellipsoid drifts toward it; ours shrinks the box about the ellipsoid's centre.
  * @param {Float32Array} e Mutable ellipsoid.
  * @param {Float32Array} box Included box.
  * @returns {Float32Array} e
@@ -88,9 +92,15 @@ function includePoint(e, point)
 function includeBox(e, box)
 {
     if (containsPoint(e, box[3], box[4], box[5]) && containsPoint(e, box[0], box[1], box[2])) return e;
+    const f = Math.fround;
     const bounds = scratch.box_0;
-    AxisAlignedBox.fromEllipsoid(bounds, e);
-    axisAlignedBoxFloat32.scale(bounds, ONE_OVER_SQRT_THREE);
+    // Fix (AxisAlignedEllipsoid_inline.h:84-86; Carbon known defect CE-371): Carbon scales the box about the origin.
+    for (let i = 0; i < 3; i++)
+    {
+        const half = f(e[i] * ONE_OVER_SQRT_THREE);
+        bounds[i] = f(e[i + 3] - half);
+        bounds[i + 3] = f(e[i + 3] + half);
+    }
     AxisAlignedBox.includeBox(bounds, box);
     return fromBox(e, bounds, true);
 }

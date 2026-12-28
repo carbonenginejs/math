@@ -116,6 +116,9 @@ export class AxisAlignedEllipsoid
 
     /**
      * Grows the ellipsoid in place to include a box (mutates e)  // AxisAlignedEllipsoid_inline.h:77
+     * Fix (AxisAlignedEllipsoid_inline.h:84-86; Carbon known defect CE-371): Carbon shrinks the ellipsoid's box with
+     * AxisAlignedBox::Scale, which multiplies min and max (AxisAlignedBox_inline.h:154-162), so the box shrinks about
+     * the origin and an off-centre ellipsoid drifts toward it; ours shrinks the box about the ellipsoid's centre.
      * @param {axisAlignedEllipsoid} e
      * @param {Float32Array} box - axisAlignedBox [minX,minY,minZ,maxX,maxY,maxZ]
      * @returns {axisAlignedEllipsoid}
@@ -133,9 +136,15 @@ export class AxisAlignedEllipsoid
             return e;
         }
 
-        const containingBox = AxisAlignedBox.fromEllipsoid(scratchBox, e);
-        // scale it down so it is the biggest box that can be fitted within the ellipsoid
-        AxisAlignedBox.scale(containingBox, ONE_OVER_SQRT_THREE);
+        // the biggest box that can be fitted within the ellipsoid
+        // Fix (AxisAlignedEllipsoid_inline.h:84-86; Carbon known defect CE-371): Carbon scales the box about the origin.
+        const containingBox = scratchBox;
+        containingBox[0] = e[3] - e[0] * ONE_OVER_SQRT_THREE;
+        containingBox[1] = e[4] - e[1] * ONE_OVER_SQRT_THREE;
+        containingBox[2] = e[5] - e[2] * ONE_OVER_SQRT_THREE;
+        containingBox[3] = e[3] + e[0] * ONE_OVER_SQRT_THREE;
+        containingBox[4] = e[4] + e[1] * ONE_OVER_SQRT_THREE;
+        containingBox[5] = e[5] + e[2] * ONE_OVER_SQRT_THREE;
         AxisAlignedBox.includeBox(containingBox, box);
 
         fromContainingBox(e, containingBox);

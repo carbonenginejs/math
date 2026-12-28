@@ -1,6 +1,7 @@
 ﻿import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { AxisAlignedEllipsoid } from "../src/AxisAlignedEllipsoid.js";
+import { axisAlignedEllipsoidFloat32 } from "../src/float32/axisAlignedEllipsoidFloat32.js";
 
 function closeTo(expected, actual, tolerance, message)
 {
@@ -98,6 +99,49 @@ describe("AxisAlignedEllipsoid", () =>
         closeTo(1, e[3], 1e-5);
         closeTo(0, e[4], 1e-5);
         closeTo(0, e[5], 1e-5);
+    });
+
+    it("includeBox shrinks the inner box about the ellipsoid's centre, not the origin (CE-371)", () =>
+    {
+        const kernels = [AxisAlignedEllipsoid.includeBox, axisAlignedEllipsoidFloat32.includeBox];
+        for (const includeBox of kernels)
+        {
+            // centre (10,0,0): the inner box is x [9..11]; taking in x up to 13 gives x [9..13].
+            // Carbon's origin scale gives the inner box x [5.196..6.928] and so x [5.196..13]
+            // (AxisAlignedEllipsoid_inline.h:84-86).
+            const e = AxisAlignedEllipsoid.fromCenterRadii([10, 0, 0], [SQRT3, SQRT3, SQRT3]);
+            assert.equal(includeBox(e, new Float32Array([10, -1, -1, 13, 1, 1])), e);
+            closeTo(2 * SQRT3, e[0], 1e-5);
+            closeTo(SQRT3, e[1], 1e-5);
+            closeTo(SQRT3, e[2], 1e-5);
+            closeTo(11, e[3], 1e-5);
+            closeTo(0, e[4], 1e-5);
+            closeTo(0, e[5], 1e-5);
+
+            // a box already inside leaves an off-centre ellipsoid alone
+            const before = Array.from(e);
+            includeBox(e, new Float32Array([10.5, -0.5, -0.5, 11.5, 0.5, 0.5]));
+            assert.deepEqual(Array.from(e), before);
+
+            // a box that only pokes out on y keeps the centre's x and z: no drift toward the origin
+            const d = AxisAlignedEllipsoid.fromCenterRadii([10, 20, 30], [SQRT3, SQRT3, SQRT3]);
+            includeBox(d, new Float32Array([9.5, 19, 29.5, 10.5, 23, 30.5]));
+            closeTo(10, d[3], 1e-5);
+            closeTo(21, d[4], 1e-5);
+            closeTo(30, d[5], 1e-5);
+            closeTo(SQRT3, d[0], 1e-5);
+            closeTo(2 * SQRT3, d[1], 1e-5);
+            closeTo(SQRT3, d[2], 1e-5);
+        }
+    });
+
+    it("includeSphere on an off-centre ellipsoid takes the same fixed path", () =>
+    {
+        const e = AxisAlignedEllipsoid.fromCenterRadii([10, 0, 0], [SQRT3, SQRT3, SQRT3]);
+        // sphere centre (12,0,0) radius 1 -> box x [11..13], inner box x [9..11] -> x [9..13]
+        AxisAlignedEllipsoid.includeSphere(e, new Float32Array([12, 0, 0, 1]));
+        closeTo(2 * SQRT3, e[0], 1e-5);
+        closeTo(11, e[3], 1e-5);
     });
 
     it("includeSphere routes through the sphere's bounding box", () =>
