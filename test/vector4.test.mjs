@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vector4 } from "../src/Vector4.js";
 import { Vector3 } from "../src/Vector3.js";
+import { lcgRandom01, lcgSeed } from "../src/scalar.js";
 
 test("Vector4Test.Constructors", () =>
 {
@@ -305,4 +306,49 @@ test("forEach visits vectors by stride, offset and count, as gl-matrix's", () =>
     const packed = new Float32Array([ 1, 2, 3, 4, 5, 6, 7, 8 ]);
     Vector4.forEach(packed, 0, 0, 0, double, 3);
     assert.deepEqual(Array.from(packed), [ 3, 6, 9, 12, 15, 18, 21, 24 ]);
+});
+
+test("Vector4.random: gl-matrix's vec4.random over scalar.lcgRandom01", () =>
+{
+    lcgSeed(1234);
+    const first = Vector4.random(Vector4.create());
+    // Marsaglia's method by hand: two points inside the unit disc, each by rejection
+    lcgSeed(1234);
+    let v1, v2, v3, v4, s1, s2;
+    do
+    {
+        v1 = lcgRandom01() * 2 - 1;
+        v2 = lcgRandom01() * 2 - 1;
+        s1 = v1 * v1 + v2 * v2;
+    }
+    while (s1 >= 1);
+    do
+    {
+        v3 = lcgRandom01() * 2 - 1;
+        v4 = lcgRandom01() * 2 - 1;
+        s2 = v3 * v3 + v4 * v4;
+    }
+    while (s2 >= 1);
+    const d = Math.sqrt((1 - s1) / s2);
+    assert.deepEqual(Array.from(first), [ Math.fround(v1), Math.fround(v2), Math.fround(v3 * d), Math.fround(v4 * d) ]);
+
+    const out = Vector4.create();
+    const sum = [ 0, 0, 0, 0 ], sumSq = [ 0, 0, 0, 0 ];
+    const count = 6000;
+    for (let i = 0; i < count; i++)
+    {
+        assert.equal(Vector4.random(out, 2), out);
+        assert.ok(Math.abs(Math.hypot(out[0], out[1], out[2], out[3]) - 2) < 1e-5);
+        for (let j = 0; j < 4; j++)
+        {
+            sum[j] += out[j];
+            sumSq[j] += out[j] * out[j];
+        }
+    }
+    // uniform over the 4D sphere: the mean is the centre and each component's square averages scale^2 / 4
+    for (let j = 0; j < 4; j++)
+    {
+        assert.ok(Math.abs(sum[j] / count) < 0.1, `mean ${j}`);
+        assert.ok(Math.abs(sumSq[j] / count - 1) < 0.1, `mean square ${j}`);
+    }
 });

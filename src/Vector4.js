@@ -9,7 +9,7 @@
 
 import { allocView, freeView } from "./pool.js";
 import { Vector3 } from "./Vector3.js";
-import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
+import { GAMMA_DECODE, GAMMA_ENCODE, lcgRandom01 } from "./scalar.js";
 
 /**
  * Carbon Vector4
@@ -521,6 +521,42 @@ export class Vector4
             a[i + 3] = vec[3];
         }
         return a;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec4.random`, for consumers: a vector of the given length in a direction uniform over the
+     * 4D sphere, by Marsaglia's method: two points drawn uniformly inside the unit disc, each by rejection, the
+     * second scaled to complete the first. It draws from `scalar.lcgRandom01`, so `scalar.lcgSeed` seeds it.
+     * @meta.cjs
+     * @param {vector4} out
+     * @param {number} [scale=1] The vector's length.
+     * @returns {vector4} out
+     * @see Marsaglia 1972, Choosing a Point from the Surface of a Sphere
+     */
+    static random(out, scale = 1)
+    {
+        let v1, v2, v3, v4, s1, s2;
+        do
+        {
+            v1 = lcgRandom01() * 2.0 - 1.0;
+            v2 = lcgRandom01() * 2.0 - 1.0;
+            s1 = v1 * v1 + v2 * v2;
+        }
+        while (s1 >= 1.0);
+        do
+        {
+            v3 = lcgRandom01() * 2.0 - 1.0;
+            v4 = lcgRandom01() * 2.0 - 1.0;
+            s2 = v3 * v3 + v4 * v4;
+        }
+        while (s2 >= 1.0);
+
+        const d = Math.sqrt((1.0 - s1) / s2);
+        out[0] = scale * v1;
+        out[1] = scale * v2;
+        out[2] = scale * v3 * d;
+        out[3] = scale * v4 * d;
+        return out;
     }
 
     /**
