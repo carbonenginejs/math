@@ -370,11 +370,10 @@ export class AxisAlignedBox
     }
 
     /**
-     * Writes the point of the box nearest to a point. Modelled on: ClosestPointToBoundingBox
-     * (trinity/trinity/Utilities/BoundingBox.cpp:748-751), Minimize( Maximize( point, min ), max ), which
+     * Modelled on: ClosestPointToBoundingBox (trinity/trinity/Utilities/BoundingBox.cpp:748-751)
+     * Writes the point of the box nearest to a point: Minimize( Maximize( point, min ), max ), which
      * `boundingBox.closestPoint` ports for a min/max pair; this is the same selection on a box. Replaces the
      * runtime's `box3.getClampedPoint`, without its test for an empty box.
-     * @meta.cjs
      * @param {Float32Array} outVec3 - may alias point
      * @param {axisAlignedBox} box
      * @param {Float32Array} point - vec3
