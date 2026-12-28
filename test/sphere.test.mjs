@@ -136,4 +136,49 @@ describe("Sphere", () =>
         assert.equal(Sphere.isInitialized(u), false);
     });
 
+    it("clone, copy, set and fromCenterRadius carry the four floats", () =>
+    {
+        const a = Sphere.fromValues(1, 2, 3, 4);
+        const cloned = Sphere.clone(a);
+        assert.notEqual(cloned, a);
+        assert.ok(cloned instanceof Float32Array);
+        assert.ok(Sphere.exactEquals(cloned, a));
+
+        const out = Sphere.create();
+        assert.equal(Sphere.copy(out, a), out);
+        assert.ok(Sphere.exactEquals(out, a));
+
+        assert.equal(Sphere.set(out, 5, 6, 7, 8), out);
+        assert.ok(Sphere.exactEquals(out, Sphere.fromValues(5, 6, 7, 8)));
+
+        assert.equal(Sphere.fromCenterRadius(out, new Float32Array([-1, -2, -3]), 0.5), out);
+        assert.ok(Sphere.exactEquals(out, Sphere.fromValues(-1, -2, -3, 0.5)));
+
+        // out's storage may be the centre's, and any typed array is taken
+        const shared = new Float64Array([9, 8, 7, 0]);
+        Sphere.fromCenterRadius(shared, shared, 0.1);
+        assert.deepEqual(Array.from(shared), [9, 8, 7, 0.1]);
+    });
+
+    it("empty resets a sphere to the default sphere", () =>
+    {
+        const s = Sphere.fromValues(1, 2, 3, 4);
+        assert.equal(Sphere.empty(s), s);
+        assert.ok(Sphere.exactEquals(s, Sphere.create()));
+        assert.equal(Sphere.isInitialized(s), false);
+        // and includeSphere then takes the other sphere whole, as on a new sphere
+        Sphere.includeSphere(s, Sphere.fromValues(5, 6, 7, 8));
+        assert.ok(Sphere.exactEquals(s, Sphere.fromValues(5, 6, 7, 8)));
+    });
+
+    it("getCenter and radius read the members", () =>
+    {
+        const s = Sphere.fromValues(1, 2, 3, 4);
+        const v = new Float32Array(3);
+        assert.equal(Sphere.getCenter(v, s), v);
+        assert.deepEqual(Array.from(v), [1, 2, 3]);
+        assert.equal(Sphere.radius(s), 4);
+        assert.equal(Sphere.radius(Sphere.create()), -1);
+    });
+
 });

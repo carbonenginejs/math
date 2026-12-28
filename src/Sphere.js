@@ -66,6 +66,122 @@ export class Sphere
     }
 
     /**
+     * Creates a sphere copied from a sphere. Ours, as gl-matrix's `clone`; Carbon copy-constructs. Replaces the
+     * runtime's `sph3.clone`.
+     * @meta.cjs
+     * @param {sphere} s
+     * @returns {sphere}
+     */
+    static clone(s)
+    {
+        const out = new Float32Array(4);
+        out[0] = s[0];
+        out[1] = s[1];
+        out[2] = s[2];
+        out[3] = s[3];
+        return out;
+    }
+
+    /**
+     * Copies a sphere into out. Ours, as gl-matrix's `copy`; Carbon assigns. Replaces the runtime's `sph3.copy`.
+     * @meta.cjs
+     * @param {sphere} out
+     * @param {sphere} s
+     * @returns {sphere} out
+     */
+    static copy(out, s)
+    {
+        out[0] = s[0];
+        out[1] = s[1];
+        out[2] = s[2];
+        out[3] = s[3];
+        return out;
+    }
+
+    /**
+     * Sets a sphere from centre components and a radius. Ours, as gl-matrix's `set`: `fromValues` into an existing
+     * sphere. Replaces the runtime's `sph3.set`.
+     * @meta.cjs
+     * @param {sphere} out
+     * @param {Number} cx
+     * @param {Number} cy
+     * @param {Number} cz
+     * @param {Number} radius
+     * @returns {sphere} out
+     */
+    static set(out, cx, cy, cz, radius)
+    {
+        out[0] = cx;
+        out[1] = cy;
+        out[2] = cz;
+        out[3] = radius;
+        return out;
+    }
+
+    /**
+     * Sets a sphere to the default, uninitialized sphere (centre 0, radius -1). Ours: Carbon assigns a
+     * default-constructed Sphere() (Sphere_inline.h:9). Replaces the runtime's `sph3.empty`.
+     * @meta.cjs
+     * @param {sphere} out
+     * @returns {sphere} out
+     */
+    static empty(out)
+    {
+        out[0] = 0;
+        out[1] = 0;
+        out[2] = 0;
+        out[3] = -1;
+        return out;
+    }
+
+    /**
+     * Sets a sphere from a centre vec3 and a radius. Ours: Carbon's Sphere( center, radius ) (Sphere_inline.h:15)
+     * into an existing sphere, where `fromValues` makes a new one from loose numbers. Replaces the runtime's
+     * `sph3.fromPositionRadius`.
+     * @meta.cjs
+     * @param {sphere} out
+     * @param {Float32Array} center - vec3
+     * @param {Number} radius
+     * @returns {sphere} out
+     */
+    static fromCenterRadius(out, center, radius)
+    {
+        out[0] = center[0];
+        out[1] = center[1];
+        out[2] = center[2];
+        out[3] = radius;
+        return out;
+    }
+
+    /**
+     * Writes the sphere's centre into a vec3. Ours: Carbon reads the public member `center` (Sphere.h). With `radius`
+     * it replaces the runtime's `sph3.extract`.
+     * @meta.cjs
+     * @param {Float32Array} outVec3
+     * @param {sphere} s
+     * @returns {Float32Array} outVec3
+     */
+    static getCenter(outVec3, s)
+    {
+        outVec3[0] = s[0];
+        outVec3[1] = s[1];
+        outVec3[2] = s[2];
+        return outVec3;
+    }
+
+    /**
+     * The sphere's radius. Ours: Carbon reads the public member `radius` (Sphere.h). Replaces the runtime's
+     * `sph3.radius`.
+     * @meta.cjs
+     * @param {sphere} s
+     * @returns {Number}
+     */
+    static radius(s)
+    {
+        return s[3];
+    }
+
+    /**
      * Sets a sphere from a packed Vector4 [x,y,z,w=radius] (Sphere(const Vector4&))  // Sphere_inline.h:21
      * @param {sphere} out
      * @param {Float32Array} packedSphere - vec4
