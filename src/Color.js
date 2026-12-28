@@ -35,6 +35,26 @@ export class Color
         return out;
     } // Color_inline.h:34
 
+    /**
+     * Sets a color's four components. Ours, as gl-matrix's `set`; Carbon assigns Color( r, g, b, a )
+     * (Color_inline.h:34). Replaces the runtime's `color.set`.
+     * @meta.cjs
+     * @param {Float32Array} out Receiving color.
+     * @param {number} r Red.
+     * @param {number} g Green.
+     * @param {number} b Blue.
+     * @param {number} a Alpha.
+     * @returns {Float32Array} out
+     */
+    static set(out, r, g, b, a)
+    {
+        out[0] = r;
+        out[1] = g;
+        out[2] = b;
+        out[3] = a;
+        return out;
+    }
+
     /** Sets a color from a packed ARGB uint32 */
     static fromUint32(out, dw)
     {
@@ -158,8 +178,7 @@ export class Color
             return out;
         }
 
-        // intensity (the magic numbers are values based on how strongly our eyes perceive each color)
-        const i = f32(f32(f32(r * f32(0.299)) + f32(g * f32(0.587))) + f32(b * f32(0.114)));
+        const i = Color.intensity(a);
 
         const t = 0 < s ? s : 0;
         out[0] = i + f32(f32(r - i) * t);
@@ -168,6 +187,20 @@ export class Color
         out[3] = al + f32(f32(al - al) * t);
         return out;
     } // Color_inline.h:161
+
+    /**
+     * A color's perceived intensity, ( r * 0.299f ) + ( g * 0.587f ) + ( b * 0.114f ), as a float: the weights say
+     * how strongly the eye perceives each channel. Ours: Carbon writes the sum inline, in Saturate
+     * (math/include/Color_inline.h:169) and Tr2CurveColorMixer::GetValue
+     * (trinity/trinity/Curves/Tr2CurveColorMixer.cpp:33); `saturate` takes it from here.
+     * @meta.cjs
+     * @param {Float32Array} a Color; alpha is not read.
+     * @returns {number} The intensity.
+     */
+    static intensity(a)
+    {
+        return f32(f32(f32(a[0] * f32(0.299)) + f32(a[1] * f32(0.587))) + f32(a[2] * f32(0.114)));
+    }
 
     // ------------------------------------------------------------------------------------
     // Color extensions
@@ -215,4 +248,193 @@ export class Color
     {
         return Vector4.gammaToLinear(out, value);
     } // TriUtil.h:196
+
+    /**
+     * Carbon: Tr2CurveColorMixer::InvertLinearColor (trinity/trinity/Curves/Tr2CurveColorMixer.cpp:72-89)
+     * Decodes sRGB r, g and b to linear with the piecewise sRGB curve, x / 12.92f below 0.04045f and
+     * pow( ( x + 0.055f ) / 1.055f, 2.4f ) from there; alpha is copied unchanged. Carbon's name and comment call
+     * this linear to sRGB, but the arithmetic is the decode. `gammaToLinear` is the plain 2.2 power, a different
+     * curve. Math.pow stands in for the float pow, so the last bit can differ from native.
+     * @param {Float32Array} out - may alias srgb
+     * @param {Float32Array} srgb - Color [r, g, b, a], sRGB encoded
+     * @returns {Float32Array} out
+     */
+    static fromSRGB(out, srgb)
+    {
+        const a = srgb[3];
+        out[0] = srgbToLinear(srgb[0]);
+        out[1] = srgbToLinear(srgb[1]);
+        out[2] = srgbToLinear(srgb[2]);
+        out[3] = a;
+        return out;
+    } // Tr2CurveColorMixer.cpp:72
+
+    /**
+     * Encodes linear r, g and b to sRGB with the piecewise sRGB curve, x * 12.92f below 0.0031308f and
+     * 1.055f * pow( x, 1 / 2.4f ) - 0.055f from there; alpha is copied unchanged. Ours: the inverse of `fromSRGB`,
+     * in the same float steps; Carbon has the decode only. Replaces the runtime's `color.srgbFromLinear`, which left
+     * out's alpha alone. `linearToGamma` is the plain 2.2 power, a different curve.
+     * @meta.cjs
+     * @param {Float32Array} out - may alias linear
+     * @param {Float32Array} linear - Color [r, g, b, a], linear
+     * @returns {Float32Array} out
+     */
+    static toSRGB(out, linear)
+    {
+        const a = linear[3];
+        out[0] = linearToSRGB(linear[0]);
+        out[1] = linearToSRGB(linear[1]);
+        out[2] = linearToSRGB(linear[2]);
+        out[3] = a;
+        return out;
+    }
+
+    /**
+     * Carbon: HSVtoRGB (trinity/trinity/TriColor.cpp:11-66), the static helper behind TriColor::SetHSV
+     * Converts hue in degrees [0, 360] and saturation and value in [0, 1] to r, g and b in [0, 1]. Writes r, g and
+     * b only: out's alpha is left alone, as SetHSV leaves it when given no alpha. A saturation of exactly 0 becomes
+     * 0.000000001f instead of taking a grey path, as Carbon's commented-out early return leaves it. A hue of exactly
+     * 360 takes the last sector with no fraction and gives magenta ( v, p, v ), not red, as Carbon has it. Hue is in
+     * degrees because Carbon's is.
+     * @param {Float32Array} out - receives r, g and b; may alias hsv
+     * @param {Float32Array} hsv - [ hue, saturation, value ]
+     * @returns {Float32Array} out
+     */
+    static fromHSV(out, hsv)
+    {
+        let h = f32(hsv[0]), s = f32(hsv[1]);
+        const v = f32(hsv[2]);
+        if (s === 0)
+        {
+            s = f32(0.000000001);
+        }
+        h = f32(h / 60); // sector 0 to 5
+        const i = Math.floor(h);
+        const f = f32(h - i); // factorial part of h
+        const p = f32(v * f32(1 - s));
+        const q = f32(v * f32(1 - f32(s * f)));
+        const t = f32(v * f32(1 - f32(s * f32(1 - f))));
+        switch (i)
+        {
+            case 0:
+                out[0] = v;
+                out[1] = t;
+                out[2] = p;
+                break;
+            case 1:
+                out[0] = q;
+                out[1] = v;
+                out[2] = p;
+                break;
+            case 2:
+                out[0] = p;
+                out[1] = v;
+                out[2] = t;
+                break;
+            case 3:
+                out[0] = p;
+                out[1] = q;
+                out[2] = v;
+                break;
+            case 4:
+                out[0] = t;
+                out[1] = p;
+                out[2] = v;
+                break;
+            default: // case 5:
+                out[0] = v;
+                out[1] = p;
+                out[2] = q;
+                break;
+        }
+        return out;
+    } // TriColor.cpp:11
+
+    /**
+     * Carbon: RGBtoHSV (trinity/trinity/TriColor.cpp:78-118), the static helper behind TriColor::GetHSV
+     * Converts r, g and b in [0, 1] to hue in degrees [0, 360) and saturation and value in [0, 1]. A grey gives
+     * hue 0 and saturation 0; black takes that path too, so Carbon's hue -1 branch is reached only by a NaN.
+     * Hue is in degrees because Carbon's is.
+     * @param {Float32Array} out - receives [ hue, saturation, value ]; may alias rgb
+     * @param {Float32Array} rgb - Color or vec3; alpha is not read
+     * @returns {Float32Array} out
+     */
+    static toHSV(out, rgb)
+    {
+        const r = f32(rgb[0]), g = f32(rgb[1]), b = f32(rgb[2]);
+        const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+        const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+        const delta = f32(max - min);
+        out[2] = max; // v
+
+        if (delta === 0)
+        {
+            out[0] = 0;
+            out[1] = 0;
+            return out;
+        }
+        else if (max !== 0)
+        {
+            out[1] = f32(delta / max); // s
+        }
+        else
+        {
+            // r = g = b = 0		// s = 0, v is undefined
+            out[1] = 0;
+            out[0] = -1;
+            return out;
+        }
+
+        let h;
+        if (r === max)
+        {
+            h = f32(f32(g - b) / delta); // between yellow & magenta
+        }
+        else if (g === max)
+        {
+            h = f32(2 + f32(f32(b - r) / delta)); // between cyan & yellow
+        }
+        else
+        {
+            h = f32(4 + f32(f32(r - g) / delta)); // between magenta & cyan
+        }
+        h = f32(h * 60); // degrees
+        if (h < 0)
+        {
+            h = f32(h + 360);
+        }
+        out[0] = h;
+        return out;
+    } // TriColor.cpp:78
+}
+
+/**
+ * Carbon: Tr2CurveColorMixer::InvertLinearValue (trinity/trinity/Curves/Tr2CurveColorMixer.cpp:81-89)
+ * One sRGB channel to linear.
+ * @param {number} x sRGB channel.
+ * @returns {number} Linear channel, a float.
+ */
+function srgbToLinear(x)
+{
+    x = f32(x);
+    if (x < f32(0.04045))
+    {
+        return f32(x / f32(12.92));
+    }
+    return f32(Math.pow(f32(f32(x + f32(0.055)) / f32(1.055)), f32(2.4)));
+}
+
+/**
+ * Ours: one linear channel to sRGB, the inverse of srgbToLinear in the same float steps.
+ * @param {number} x Linear channel.
+ * @returns {number} sRGB channel, a float.
+ */
+function linearToSRGB(x)
+{
+    x = f32(x);
+    if (x < f32(0.0031308))
+    {
+        return f32(x * f32(12.92));
+    }
+    return f32(f32(f32(1.055) * f32(Math.pow(x, f32(1 / f32(2.4))))) - f32(0.055));
 }

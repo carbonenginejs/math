@@ -141,3 +141,117 @@ test("ColorTest.Saturate", () =>
     expectFloatEq(i + (0.8 - i) * 2, boosted[2]);
     assert.equal(boosted[3], 0.5);
 });
+
+test("Color.set writes the four components and returns out", () =>
+{
+    const out = Color.create();
+    assert.equal(Color.set(out, 0.25, 0.5, 0.75, 1), out);
+    assert.ok(Color.exactEquals(out, Color.fromValues(0.25, 0.5, 0.75, 1)));
+    // opaque black, the colour-field default, needs no function of its own
+    assert.deepEqual(Array.from(Color.set(out, 0, 0, 0, 1)), [0, 0, 0, 1]);
+});
+
+test("Color.intensity is Saturate's weighted sum in float steps", () =>
+{
+    const a = Color.fromValues(0.2, 0.4, 0.8, 0.5);
+    const expected = f32(f32(f32(a[0] * f32(0.299)) + f32(a[1] * f32(0.587))) + f32(a[2] * f32(0.114)));
+    assert.equal(Color.intensity(a), expected);
+    // saturation 0 collapses r, g and b to exactly this value
+    const grey = Color.saturate(Color.create(), a, 0);
+    assert.equal(grey[0], expected);
+    assert.equal(grey[1], expected);
+    assert.equal(grey[2], expected);
+    // white is 1 to within a float, and alpha is not read
+    expectFloatEq(1, Color.intensity(Color.fromValues(1, 1, 1, 0)));
+});
+
+test("Color.fromSRGB follows Tr2CurveColorMixer::InvertLinearValue", () =>
+{
+    const reference = (x) => (x < 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
+    const srgb = Color.fromValues(0.02, 0.5, 1, 0.3);
+    const out = Color.fromSRGB(Color.create(), srgb);
+    expectFloatEq(reference(0.02), out[0]);
+    expectFloatEq(reference(0.5), out[1]);
+    expectFloatEq(1, out[2]);
+    assert.equal(out[3], srgb[3]);
+
+    // both sides of the 0.04045f break, and the ends
+    assert.equal(Color.fromSRGB(Color.create(), Color.fromValues(0, 0, 0, 0))[0], 0);
+    expectFloatEq(reference(0.04), Color.fromSRGB(Color.create(), Color.fromValues(0.04, 0, 0, 0))[0]);
+    expectFloatEq(reference(0.041), Color.fromSRGB(Color.create(), Color.fromValues(0.041, 0, 0, 0))[0]);
+
+    // aliasing
+    const inPlace = Color.copy(Color.create(), srgb);
+    assert.equal(Color.fromSRGB(inPlace, inPlace), inPlace);
+    assert.ok(Color.exactEquals(inPlace, out));
+
+    // not the 2.2 power curve
+    assert.notEqual(out[1], Color.gammaToLinear(Color.create(), srgb)[1]);
+});
+
+test("Color.toSRGB is the inverse of fromSRGB", () =>
+{
+    const reference = (x) => (x < 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+    const linear = Color.fromValues(0.001, 0.2, 1, 0.7);
+    const out = Color.toSRGB(Color.create(), linear);
+    expectFloatEq(reference(0.001), out[0]);
+    expectFloatEq(reference(0.2), out[1]);
+    expectFloatEq(1, out[2]);
+    assert.equal(out[3], linear[3]);
+
+    for (let i = 0; i <= 64; i++)
+    {
+        const c = Color.fromValues(i / 64, i / 64, i / 64, 1);
+        const round = Color.fromSRGB(Color.create(), Color.toSRGB(Color.create(), c));
+        assert.ok(Math.abs(round[0] - c[0]) <= 2e-6, `${c[0]} came back as ${round[0]}`);
+    }
+
+    const inPlace = Color.copy(Color.create(), linear);
+    assert.equal(Color.toSRGB(inPlace, inPlace), inPlace);
+    assert.ok(Color.exactEquals(inPlace, out));
+});
+
+test("Color.fromHSV follows HSVtoRGB's six sectors", () =>
+{
+    const rgb = (h, s, v) => Array.from(Color.fromHSV(new Float32Array(3), [h, s, v]));
+    assert.deepEqual(rgb(0, 1, 1), [1, 0, 0]);
+    assert.deepEqual(rgb(60, 1, 1), [1, 1, 0]);
+    assert.deepEqual(rgb(120, 1, 1), [0, 1, 0]);
+    assert.deepEqual(rgb(180, 1, 1), [0, 1, 1]);
+    assert.deepEqual(rgb(240, 1, 1), [0, 0, 1]);
+    assert.deepEqual(rgb(300, 1, 1), [1, 0, 1]);
+    // exactly 360 lands in the default sector with f = 0, so q = v: magenta, not red, as Carbon has it
+    assert.deepEqual(rgb(360, 1, 1), [1, 0, 1]);
+    assert.deepEqual(rgb(210, 0.5, 0.5), [0.25, 0.375, 0.5]);
+
+    // saturation 0 is nudged to 1e-9f, which float arithmetic absorbs: grey
+    assert.deepEqual(rgb(77, 0, 0.5), [0.5, 0.5, 0.5]);
+
+    // r, g and b only: alpha is left alone; out may be the input
+    const c = Color.fromValues(120, 1, 1, 0.25);
+    assert.equal(Color.fromHSV(c, c), c);
+    assert.deepEqual(Array.from(c), [0, 1, 0, 0.25]);
+});
+
+test("Color.toHSV follows RGBtoHSV", () =>
+{
+    const hsv = (r, g, b) => Array.from(Color.toHSV(new Float32Array(3), [r, g, b]));
+    assert.deepEqual(hsv(1, 0, 0), [0, 1, 1]);
+    assert.deepEqual(hsv(0, 1, 0), [120, 1, 1]);
+    assert.deepEqual(hsv(0, 0, 1), [240, 1, 1]);
+    assert.deepEqual(hsv(1, 0, 1), [300, 1, 1]);
+    assert.deepEqual(hsv(0.25, 0.375, 0.5), [210, 0.5, 0.5]);
+    // grey and black: hue 0, saturation 0
+    assert.deepEqual(hsv(0.5, 0.5, 0.5), [0, 0, 0.5]);
+    assert.deepEqual(hsv(0, 0, 0), [0, 0, 0]);
+
+    // round trip through fromHSV, and out may be the input
+    const c = Color.fromValues(0.2, 0.6, 0.9, 1);
+    const back = Color.fromHSV(new Float32Array(3), Color.toHSV(new Float32Array(3), c));
+    expectFloatEq(c[0], back[0]);
+    expectFloatEq(c[1], back[1]);
+    expectFloatEq(c[2], back[2]);
+    const v = new Float32Array([1, 0, 1]);
+    assert.equal(Color.toHSV(v, v), v);
+    assert.deepEqual(Array.from(v), [300, 1, 1]);
+});
