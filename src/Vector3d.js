@@ -77,6 +77,38 @@ export class Vector3d
     } // Vector3d.h:13-15, :17
 
     /**
+     * Ours: gl-matrix's `vec3.set`, for consumers: sets a vector3d from values.
+     * @meta.cjs
+     * @param {vector3d} out
+     * @param {number} x
+     * @param {number} y
+     * @param {number} z
+     * @returns {vector3d} out
+     */
+    static set(out, x, y, z)
+    {
+        out[0] = x;
+        out[1] = y;
+        out[2] = z;
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.zero`, for consumers: sets a vector3d to (0, 0, 0), as Carbon's default constructor
+     * does (destiny/src/Vector3d.h:12).
+     * @meta.cjs
+     * @param {vector3d} out
+     * @returns {vector3d} out
+     */
+    static zero(out)
+    {
+        out[0] = 0.0;
+        out[1] = 0.0;
+        out[2] = 0.0;
+        return out;
+    }
+
+    /**
      * Narrows a vector3d to a Vector3, each component cast to float.
      * @param {Float32Array} out - receives the Vector3
      * @param {vector3d} a
@@ -134,6 +166,42 @@ export class Vector3d
         out[2] = a[2] * c;
         return out;
     } // Vector3d.h:45
+
+    /**
+     * Ours: gl-matrix's `vec3.scaleAndAdd`, for consumers: a + b * s, in double. Carbon writes it with the
+     * operators (destiny/src/Vector3d.h:39, :45).
+     * @meta.cjs
+     * @param {vector3d} out - may alias a or b
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @param {number} s The scale applied to b.
+     * @returns {vector3d} out
+     */
+    static scaleAndAdd(out, a, b, s)
+    {
+        out[0] = a[0] + b[0] * s;
+        out[1] = a[1] + b[1] * s;
+        out[2] = a[2] + b[2] * s;
+        return out;
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.lerp`, for consumers: a + (b - a) * t, in double.
+     * @meta.cjs
+     * @param {vector3d} out - may alias a or b
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @param {number} t The weight of b: 0 gives a and 1 gives b.
+     * @returns {vector3d} out
+     */
+    static lerp(out, a, b, t)
+    {
+        const ax = a[0], ay = a[1], az = a[2];
+        out[0] = ax + (b[0] - ax) * t;
+        out[1] = ay + (b[1] - ay) * t;
+        out[2] = az + (b[2] - az) * t;
+        return out;
+    }
 
     /**
      * Divides a vector3d by a scalar: multiplies by its reciprocal, as the donor does.
@@ -206,6 +274,34 @@ export class Vector3d
     {
         return a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
     } // Vector3d.h:60
+
+    /**
+     * Ours: gl-matrix's `vec3.distance`, for consumers, in double. Carbon writes `(a - b).Length()`
+     * (destiny/src/Vector3d.h:59).
+     * @meta.cjs
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @returns {number} The length of a - b.
+     */
+    static distance(a, b)
+    {
+        const dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /**
+     * Ours: gl-matrix's `vec3.squaredDistance`, for consumers, in double. Carbon writes `(a - b).LengthSq()`
+     * (destiny/src/Vector3d.h:60).
+     * @meta.cjs
+     * @param {ArrayLike<number>} a
+     * @param {ArrayLike<number>} b
+     * @returns {number} The squared length of a - b.
+     */
+    static squaredDistance(a, b)
+    {
+        const dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+        return dx * dx + dy * dy + dz * dz;
+    }
 
     /**
      * Normalizes a vector3d by the reciprocal of its length. A zero-length vector is left as it is.

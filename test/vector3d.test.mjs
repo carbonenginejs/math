@@ -160,3 +160,55 @@ test("alloc gives a Float64Array of 3 and hands the same one out again after una
     assert.equal(b, a);
     Vector3d.unalloc(b);
 });
+
+test("set and zero write the vector and return it", () =>
+{
+    const v = Vector3d.create();
+    assert.equal(Vector3d.set(v, 1e12 + 0.25, -2, 3), v);
+    assert.deepEqual(values(v), [ 1e12 + 0.25, -2, 3 ]);
+    assert.equal(Vector3d.zero(v), v);
+    assert.deepEqual(values(v), [ 0, 0, 0 ]);
+});
+
+test("scaleAndAdd is a + b * s in double, and out may be a or b", () =>
+{
+    const a = Vector3d.fromValues(1e12, 2, 3), b = Vector3d.fromValues(0.25, -4, 0.1);
+    const out = Vector3d.create();
+    assert.equal(Vector3d.scaleAndAdd(out, a, b, 3), out);
+    assert.deepEqual(values(out), [ 1e12 + 0.25 * 3, 2 + -4 * 3, 3 + 0.1 * 3 ]);
+    // a + b * -r is exactly a - b * r, Destiny's GetPointOnBallThatFirstIntersectsPlane
+    assert.deepEqual(values(Vector3d.scaleAndAdd(out, a, b, -0.7)), [ 1e12 - 0.25 * 0.7, 2 - -4 * 0.7, 3 - 0.1 * 0.7 ]);
+    const a2 = Vector3d.copy(Vector3d.create(), a);
+    assert.deepEqual(values(Vector3d.scaleAndAdd(a2, a2, b, 3)), [ 1e12 + 0.75, -10, 3 + 0.1 * 3 ]);
+    const b2 = Vector3d.copy(Vector3d.create(), b);
+    assert.deepEqual(values(Vector3d.scaleAndAdd(b2, a, b2, 3)), [ 1e12 + 0.75, -10, 3 + 0.1 * 3 ]);
+});
+
+test("distance and squaredDistance are the length of a - b in double", () =>
+{
+    const a = Vector3d.fromValues(1e12 + 3, 4, 0), b = Vector3d.fromValues(1e12, 0, 0);
+    assert.equal(Vector3d.squaredDistance(a, b), 25);
+    assert.equal(Vector3d.distance(a, b), 5);
+    assert.equal(Vector3d.distance(a, a), 0);
+    const c = Vector3d.fromValues(0.1, -0.2, 0.3);
+    const difference = Vector3d.subtract(Vector3d.create(), a, c);
+    assert.equal(Vector3d.squaredDistance(a, c), Vector3d.squaredLength(difference));
+    assert.equal(Vector3d.distance(a, c), Vector3d.length(difference));
+    assert.equal(Vector3d.distance(c, a), Vector3d.distance(a, c));
+});
+
+test("lerp is a + (b - a) * t in double, and out may be a or b", () =>
+{
+    const a = Vector3d.fromValues(1e12, 2, -3), b = Vector3d.fromValues(1e12 + 4, 6, 5);
+    const out = Vector3d.create();
+    assert.equal(Vector3d.lerp(out, a, b, 0.25), out);
+    assert.deepEqual(values(out), [ 1e12 + 1, 3, -1 ]);
+    assert.deepEqual(values(Vector3d.lerp(out, a, b, 0)), values(a));
+    assert.deepEqual(values(Vector3d.lerp(out, a, b, 1)), values(b));
+    // not clamped
+    assert.deepEqual(values(Vector3d.lerp(out, a, b, 2)), [ 1e12 + 8, 10, 13 ]);
+    const a2 = Vector3d.copy(Vector3d.create(), a);
+    assert.deepEqual(values(Vector3d.lerp(a2, a2, b, 0.5)), [ 1e12 + 2, 4, 1 ]);
+    const b2 = Vector3d.copy(Vector3d.create(), b);
+    assert.deepEqual(values(Vector3d.lerp(b2, a, b2, 0.5)), [ 1e12 + 2, 4, 1 ]);
+});
