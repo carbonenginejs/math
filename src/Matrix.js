@@ -1845,6 +1845,512 @@ export class Matrix
         out[14] = t[2];
         return out;
     } // TriMath.cpp:724
+
+    // ------------------------------------------------------------------------------------
+    // Ours: gl-matrix's mat4 operations the port lacks, in Carbon's order
+    // ------------------------------------------------------------------------------------
+
+    /**
+     * Ours: a new matrix from sixteen numbers, row by row, as gl-matrix's `mat4.fromValues` makes it.
+     * @meta.cjs
+     * @param {number} m00
+     * @param {number} m01
+     * @param {number} m02
+     * @param {number} m03
+     * @param {number} m10
+     * @param {number} m11
+     * @param {number} m12
+     * @param {number} m13
+     * @param {number} m20
+     * @param {number} m21
+     * @param {number} m22
+     * @param {number} m23
+     * @param {number} m30
+     * @param {number} m31
+     * @param {number} m32
+     * @param {number} m33
+     * @returns {matrix}
+     */
+    static fromValues(m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33)
+    {
+        return Matrix.set(new Float32Array(16), m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33);
+    }
+
+    /**
+     * Ours: a matrix whose basis rows are a Matrix3's, with no translation. Replaces the runtime's `mat4.fromMat3`.
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {ArrayLike<number>} m - Matrix3, 9 floats
+     * @returns {matrix} out
+     */
+    static fromMatrix3(out, m)
+    {
+        return Matrix.set(out,
+            m[0], m[1], m[2], 0,
+            m[3], m[4], m[5], 0,
+            m[6], m[7], m[8], 0,
+            0, 0, 0, 1);
+    }
+
+    /**
+     * Modelled on: Decompose (math/src/Matrix.cpp:225-269)
+     * Ours: the length of each basis row, the scaling `decompose` reports, without the rest of the decomposition
+     * (gl-matrix's `mat4.getScaling`).
+     * @meta.cjs
+     * @param {Float32Array} out - receiving vec3
+     * @param {matrix} m
+     * @returns {Float32Array} out
+     */
+    static getScaling(out, m)
+    {
+        const x = v3Length(m[0], m[1], m[2]), y = v3Length(m[4], m[5], m[6]), z = v3Length(m[8], m[9], m[10]);
+        out[0] = x;
+        out[1] = y;
+        out[2] = z;
+        return out;
+    }
+
+    /**
+     * Modelled on: TransformationMatrix (math/include/Matrix_inline.h:662-668)
+     * Ours: rotates by q, then translates by v: `fromScalingRotationTranslation` with a unit scale (gl-matrix's
+     * `mat4.fromRotationTranslation`).
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {Float32Array} q - quaternion
+     * @param {Float32Array} v - translation, 3 floats
+     * @returns {matrix} out
+     */
+    static fromRotationTranslation(out, q, v)
+    {
+        const x = v[0], y = v[1], z = v[2];
+        Matrix.fromQuat(out, q);
+        out[12] = x;
+        out[13] = y;
+        out[14] = z;
+        return out;
+    }
+
+    /**
+     * Ours: scales by s about the origin o, rotates by q about it, then translates by v (gl-matrix's
+     * `mat4.fromRotationTranslationScaleOrigin`): in Carbon's order, T( -o ) * S( s ) * R( q ) * T( o ) * T( v ).
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {Float32Array} q - quaternion
+     * @param {Float32Array} v - translation, 3 floats
+     * @param {Float32Array} s - scaling, 3 floats
+     * @param {Float32Array} o - origin of the scaling and rotation, 3 floats
+     * @returns {matrix} out
+     */
+    static fromRotationTranslationScaleOrigin(out, q, v, s, o)
+    {
+        const x = q[0], y = q[1], z = q[2], w = q[3];
+        const sx = s[0], sy = s[1], sz = s[2];
+        const ox = o[0], oy = o[1], oz = o[2];
+        const vx = v[0], vy = v[1], vz = v[2];
+
+        const out0 = (1.0 - 2.0 * (y * y + z * z)) * sx;
+        const out1 = 2.0 * (x * y + z * w) * sx;
+        const out2 = 2.0 * (x * z - y * w) * sx;
+        const out4 = 2.0 * (x * y - z * w) * sy;
+        const out5 = (1.0 - 2.0 * (x * x + z * z)) * sy;
+        const out6 = 2.0 * (y * z + x * w) * sy;
+        const out8 = 2.0 * (x * z + y * w) * sz;
+        const out9 = 2.0 * (y * z - x * w) * sz;
+        const out10 = (1.0 - 2.0 * (x * x + y * y)) * sz;
+
+        return Matrix.set(out,
+            out0, out1, out2, 0,
+            out4, out5, out6, 0,
+            out8, out9, out10, 0,
+            vx + ox - (out0 * ox + out4 * oy + out8 * oz),
+            vy + oy - (out1 * ox + out5 * oy + out9 * oz),
+            vz + oz - (out2 * ox + out6 * oy + out10 * oz),
+            1);
+    }
+
+    /**
+     * Ours: the adjugate (gl-matrix's `mat4.adjoint`): the inverse times the determinant.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static adjoint(out, m)
+    {
+        const a00 = m[0], a01 = m[1], a02 = m[2], a03 = m[3];
+        const a10 = m[4], a11 = m[5], a12 = m[6], a13 = m[7];
+        const a20 = m[8], a21 = m[9], a22 = m[10], a23 = m[11];
+        const a30 = m[12], a31 = m[13], a32 = m[14], a33 = m[15];
+
+        const b00 = a00 * a11 - a01 * a10;
+        const b01 = a00 * a12 - a02 * a10;
+        const b02 = a00 * a13 - a03 * a10;
+        const b03 = a01 * a12 - a02 * a11;
+        const b04 = a01 * a13 - a03 * a11;
+        const b05 = a02 * a13 - a03 * a12;
+        const b06 = a20 * a31 - a21 * a30;
+        const b07 = a20 * a32 - a22 * a30;
+        const b08 = a20 * a33 - a23 * a30;
+        const b09 = a21 * a32 - a22 * a31;
+        const b10 = a21 * a33 - a23 * a31;
+        const b11 = a22 * a33 - a23 * a32;
+
+        out[0] = a11 * b11 - a12 * b10 + a13 * b09;
+        out[1] = a02 * b10 - a01 * b11 - a03 * b09;
+        out[2] = a31 * b05 - a32 * b04 + a33 * b03;
+        out[3] = a22 * b04 - a21 * b05 - a23 * b03;
+        out[4] = a12 * b08 - a10 * b11 - a13 * b07;
+        out[5] = a00 * b11 - a02 * b08 + a03 * b07;
+        out[6] = a32 * b02 - a30 * b05 - a33 * b01;
+        out[7] = a20 * b05 - a22 * b02 + a23 * b01;
+        out[8] = a10 * b10 - a11 * b08 + a13 * b06;
+        out[9] = a01 * b08 - a00 * b10 - a03 * b06;
+        out[10] = a30 * b04 - a31 * b02 + a33 * b00;
+        out[11] = a21 * b02 - a20 * b04 - a23 * b00;
+        out[12] = a11 * b07 - a10 * b09 - a12 * b06;
+        out[13] = a00 * b09 - a01 * b07 + a02 * b06;
+        out[14] = a31 * b01 - a30 * b03 - a32 * b00;
+        out[15] = a20 * b03 - a21 * b01 + a22 * b00;
+        return out;
+    }
+
+    /**
+     * Ours: the Frobenius norm (gl-matrix's `mat4.frob`).
+     * @meta.cjs
+     * @param {matrix} m
+     * @returns {number}
+     */
+    static frob(m)
+    {
+        let sum = 0;
+        for (let i = 0; i < 16; ++i) sum += m[i] * m[i];
+        return Math.sqrt(sum);
+    }
+
+    /**
+     * Modelled on: TriVectorIsIdentical (TriMath.cpp:24-27)
+     * Ours: compares within a tolerance: the length of the difference, over all sixteen elements, is under epsilon.
+     * gl-matrix's `mat4.equals` tests each element against a relative tolerance.
+     * @meta.cjs
+     * @param {matrix} a
+     * @param {matrix} b
+     * @param {number} [epsilon=1e-5] Carbon's default (TriMath.h:40)
+     * @returns {boolean}
+     */
+    static equals(a, b, epsilon = 1e-5)
+    {
+        let sum = 0;
+        for (let i = 0; i < 16; ++i)
+        {
+            const d = a[i] - b[i];
+            sum += d * d;
+        }
+        return sum < epsilon * epsilon;
+    }
+
+    /**
+     * Ours: a + b * f, element by element (gl-matrix's `mat4.multiplyScalarAndAdd`). gl-matrix's
+     * `mat4.multiplyScalar` is `scale`.
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {matrix} a
+     * @param {matrix} b
+     * @param {number} f
+     * @returns {matrix} out
+     */
+    static multiplyScalarAndAdd(out, a, b, f)
+    {
+        for (let i = 0; i < 16; ++i) out[i] = a[i] + b[i] * f;
+        return out;
+    }
+
+    /**
+     * Ours: a right-handed perspective projection from the bounds of the near plane, depth -1 to 1 as OpenGL clips
+     * it (gl-matrix's `mat4.frustum`). Carbon's, with depth 0 to 1, is `perspectiveOffCenter`.
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {number} left
+     * @param {number} right
+     * @param {number} bottom
+     * @param {number} top
+     * @param {number} near
+     * @param {number} far
+     * @returns {matrix} out
+     */
+    static frustum(out, left, right, bottom, top, near, far)
+    {
+        const rl = 1 / (right - left);
+        const tb = 1 / (top - bottom);
+        const nf = 1 / (near - far);
+        return Matrix.set(out,
+            near * 2 * rl, 0, 0, 0,
+            0, near * 2 * tb, 0, 0,
+            (right + left) * rl, (top + bottom) * tb, (far + near) * nf, -1,
+            0, 0, far * near * 2 * nf, 0);
+    }
+
+    /**
+     * Ours: a right-handed perspective projection from a vertical field of view, depth -1 to 1 as OpenGL clips it
+     * (gl-matrix's `mat4.perspectiveNO`, which its `mat4.perspective` names too). An infinite far plane gives the
+     * infinite projection. Carbon's, with depth 0 to 1, is `perspectiveZO`.
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {number} fovy - vertical field of view, radians
+     * @param {number} aspect - width over height
+     * @param {number} near
+     * @param {number} far - may be Infinity
+     * @returns {matrix} out
+     */
+    static perspectiveNO(out, fovy, aspect, near, far)
+    {
+        const f = 1.0 / Math.tan(fovy / 2);
+        Matrix.set(out,
+            f / aspect, 0, 0, 0,
+            0, f, 0, 0,
+            0, 0, -1, -1,
+            0, 0, -2 * near, 0);
+        if (far !== Infinity)
+        {
+            const nf = 1 / (near - far);
+            out[10] = (far + near) * nf;
+            out[14] = 2 * far * near * nf;
+        }
+        return out;
+    }
+
+    /**
+     * Ours: `perspectiveNO` with the vertical field of view in degrees.
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {number} fovyDegrees
+     * @param {number} aspect
+     * @param {number} near
+     * @param {number} far
+     * @returns {matrix} out
+     */
+    static perspectiveNODegrees(out, fovyDegrees, aspect, near, far)
+    {
+        return Matrix.perspectiveNO(out, degreesToRadians(fovyDegrees), aspect, near, far);
+    }
+
+    /**
+     * The four half angles of a field of view, in degrees, as WebXR gives them.
+     * @typedef {object} FieldOfView
+     * @property {number} upDegrees
+     * @property {number} downDegrees
+     * @property {number} leftDegrees
+     * @property {number} rightDegrees
+     */
+
+    /**
+     * Ours: a right-handed perspective projection from the four half angles of a field of view, depth 0 to 1
+     * (gl-matrix's `mat4.perspectiveFromFieldOfView`).
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {FieldOfView} fov
+     * @param {number} near
+     * @param {number} far
+     * @returns {matrix} out
+     */
+    static perspectiveFromFieldOfView(out, fov, near, far)
+    {
+        const upTan = Math.tan(degreesToRadians(fov.upDegrees));
+        const downTan = Math.tan(degreesToRadians(fov.downDegrees));
+        const leftTan = Math.tan(degreesToRadians(fov.leftDegrees));
+        const rightTan = Math.tan(degreesToRadians(fov.rightDegrees));
+        const xScale = 2.0 / (leftTan + rightTan);
+        const yScale = 2.0 / (upTan + downTan);
+        return Matrix.set(out,
+            xScale, 0, 0, 0,
+            0, yScale, 0, 0,
+            -((leftTan - rightTan) * xScale * 0.5), (upTan - downTan) * yScale * 0.5, far / (near - far), -1,
+            0, 0, far * near / (near - far), 0);
+    }
+
+    /**
+     * Ours: an orthographic projection from the bounds of the view volume, depth -1 to 1 as OpenGL clips it
+     * (gl-matrix's `mat4.orthoNO`, which its `mat4.ortho` names too). Carbon's, with depth 0 to 1, is `orthoZO`.
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {number} left
+     * @param {number} right
+     * @param {number} bottom
+     * @param {number} top
+     * @param {number} near
+     * @param {number} far
+     * @returns {matrix} out
+     */
+    static orthoNO(out, left, right, bottom, top, near, far)
+    {
+        const lr = 1 / (left - right);
+        const bt = 1 / (bottom - top);
+        const nf = 1 / (near - far);
+        return Matrix.set(out,
+            -2 * lr, 0, 0, 0,
+            0, -2 * bt, 0, 0,
+            0, 0, 2 * nf, 0,
+            (left + right) * lr, (top + bottom) * bt, (far + near) * nf, 1);
+    }
+
+    /**
+     * Ours: the world matrix of an object at eye whose -Z row points at target (gl-matrix's `mat4.targetTo`): rows
+     * X = Normalize( Cross( up, Z ) ), Y = Cross( Z, X ) and Z = Normalize( eye - target ), with eye as the
+     * translation. A zero-length axis stays zero. `lookAt` is the view matrix, this one's inverse.
+     * @meta.cjs
+     * @param {matrix} out
+     * @param {Float32Array} eye - 3 floats
+     * @param {Float32Array} target - 3 floats
+     * @param {Float32Array} up - 3 floats
+     * @returns {matrix} out
+     */
+    static targetTo(out, eye, target, up)
+    {
+        const eyex = eye[0], eyey = eye[1], eyez = eye[2];
+        const upx = up[0], upy = up[1], upz = up[2];
+        let z0 = eyex - target[0], z1 = eyey - target[1], z2 = eyez - target[2];
+        let len = z0 * z0 + z1 * z1 + z2 * z2;
+        if (len > 0)
+        {
+            len = 1 / Math.sqrt(len);
+            z0 *= len;
+            z1 *= len;
+            z2 *= len;
+        }
+        let x0 = upy * z2 - upz * z1, x1 = upz * z0 - upx * z2, x2 = upx * z1 - upy * z0;
+        len = x0 * x0 + x1 * x1 + x2 * x2;
+        if (len > 0)
+        {
+            len = 1 / Math.sqrt(len);
+            x0 *= len;
+            x1 *= len;
+            x2 *= len;
+        }
+        return Matrix.set(out,
+            x0, x1, x2, 0,
+            z1 * x2 - z2 * x1, z2 * x0 - z0 * x2, z0 * x1 - z1 * x0, 0,
+            z0, z1, z2, 0,
+            eyex, eyey, eyez, 1);
+    }
+
+    /**
+     * Modelled on: TriMatrixRotate( Matrix* out, const Quaternion* q, const Matrix* m ) (TriMath.cpp:639-645)
+     * Ours: rotates about X by the angle, then transforms by m: fromXRotation( angle ) * m without the multiply.
+     * gl-matrix's `mat4.rotateX(out, m, angle)`.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {number} angle - radians
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static rotateXBefore(out, angle, m)
+    {
+        const s = Math.sin(angle), c = Math.cos(angle);
+        const m10 = m[4], m11 = m[5], m12 = m[6], m13 = m[7];
+        const m20 = m[8], m21 = m[9], m22 = m[10], m23 = m[11];
+        if (out !== m) Matrix.copy(out, m);
+        out[4] = m10 * c + m20 * s;
+        out[5] = m11 * c + m21 * s;
+        out[6] = m12 * c + m22 * s;
+        out[7] = m13 * c + m23 * s;
+        out[8] = m20 * c - m10 * s;
+        out[9] = m21 * c - m11 * s;
+        out[10] = m22 * c - m12 * s;
+        out[11] = m23 * c - m13 * s;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateXBefore` with the angle in degrees.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {number} degrees
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static rotateXBeforeDegrees(out, degrees, m)
+    {
+        return Matrix.rotateXBefore(out, degreesToRadians(degrees), m);
+    }
+
+    /**
+     * Modelled on: TriMatrixRotate( Matrix* out, const Quaternion* q, const Matrix* m ) (TriMath.cpp:639-645)
+     * Ours: rotates about Y by the angle, then transforms by m: fromYRotation( angle ) * m without the multiply.
+     * gl-matrix's `mat4.rotateY(out, m, angle)`.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {number} angle - radians
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static rotateYBefore(out, angle, m)
+    {
+        const s = Math.sin(angle), c = Math.cos(angle);
+        const m00 = m[0], m01 = m[1], m02 = m[2], m03 = m[3];
+        const m20 = m[8], m21 = m[9], m22 = m[10], m23 = m[11];
+        if (out !== m) Matrix.copy(out, m);
+        out[0] = m00 * c - m20 * s;
+        out[1] = m01 * c - m21 * s;
+        out[2] = m02 * c - m22 * s;
+        out[3] = m03 * c - m23 * s;
+        out[8] = m00 * s + m20 * c;
+        out[9] = m01 * s + m21 * c;
+        out[10] = m02 * s + m22 * c;
+        out[11] = m03 * s + m23 * c;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateYBefore` with the angle in degrees.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {number} degrees
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static rotateYBeforeDegrees(out, degrees, m)
+    {
+        return Matrix.rotateYBefore(out, degreesToRadians(degrees), m);
+    }
+
+    /**
+     * Modelled on: TriMatrixRotate( Matrix* out, const Quaternion* q, const Matrix* m ) (TriMath.cpp:639-645)
+     * Ours: rotates about Z by the angle, then transforms by m: fromZRotation( angle ) * m without the multiply.
+     * gl-matrix's `mat4.rotateZ(out, m, angle)`.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {number} angle - radians
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static rotateZBefore(out, angle, m)
+    {
+        const s = Math.sin(angle), c = Math.cos(angle);
+        const m00 = m[0], m01 = m[1], m02 = m[2], m03 = m[3];
+        const m10 = m[4], m11 = m[5], m12 = m[6], m13 = m[7];
+        if (out !== m) Matrix.copy(out, m);
+        out[0] = m00 * c + m10 * s;
+        out[1] = m01 * c + m11 * s;
+        out[2] = m02 * c + m12 * s;
+        out[3] = m03 * c + m13 * s;
+        out[4] = m10 * c - m00 * s;
+        out[5] = m11 * c - m01 * s;
+        out[6] = m12 * c - m02 * s;
+        out[7] = m13 * c - m03 * s;
+        return out;
+    }
+
+    /**
+     * Ours: `rotateZBefore` with the angle in degrees.
+     * @meta.cjs
+     * @param {matrix} out - may alias m
+     * @param {number} degrees
+     * @param {matrix} m
+     * @returns {matrix} out
+     */
+    static rotateZBeforeDegrees(out, degrees, m)
+    {
+        return Matrix.rotateZBefore(out, degreesToRadians(degrees), m);
+    }
 }
 
 // ---------------------------------------------------------------------------

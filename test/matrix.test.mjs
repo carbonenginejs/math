@@ -1,6 +1,6 @@
 ﻿import { describe, test } from "node:test";
 import assert from "node:assert";
-import { Matrix, Quaternion } from "../src/index.js";
+import { Matrix, Matrix3, Quaternion } from "../src/index.js";
 
 // gtest EXPECT_FLOAT_EQ equivalent: 1e-6 relative tolerance
 function closeTo(actual, expected, message)
@@ -643,4 +643,164 @@ describe("overload variants", () =>
     });
 
 
+});
+
+// Ours: gl-matrix's mat4 operations, in Carbon's order. A composition is gl-matrix's with the operands swapped.
+describe("Matrix: gl-matrix's operations in Carbon's order", () =>
+{
+    const v3 = (x, y, z) => new Float32Array([ x, y, z ]);
+    const m16 = () => new Float32Array(16);
+    const unitQ = () => Quaternion.normalize(new Float32Array(4), new Float32Array([ 0.2, -0.4, 0.3, 0.8 ]));
+    // Rotation, scale that differs per axis and translation: an order mistake shows in the translation row.
+    const someMatrix = () => Matrix.fromScalingRotationTranslation(m16(), v3(2, 3, 4), unitQ(), v3(5, -6, 7));
+    const expectMatrixNear = (expected, actual, tolerance = 1e-5) =>
+    {
+        for (let i = 0; i < 16; ++i)
+        {
+            assert.ok(Math.abs(actual[i] - expected[i]) <= tolerance, `[${i}] expected ${expected[i]}, got ${actual[i]}`);
+        }
+    };
+
+    test("fromValues fills row by row", () =>
+    {
+        const m = Matrix.fromValues(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+        assert.deepStrictEqual(Array.from(m), [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 ]);
+    });
+
+    test("fromMatrix3 takes a Matrix3's rows as the basis, and Matrix3.fromMatrix takes them back", () =>
+    {
+        const m3 = Matrix3.fromValues(1, 2, 3, 4, 5, 6, 7, 8, 9);
+        const out = Matrix.fromMatrix3(m16().fill(5), m3);
+        assert.deepStrictEqual(Array.from(out), [ 1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0, 0, 0, 0, 1 ]);
+        assert.deepStrictEqual(Matrix3.fromMatrix(new Float32Array(9), out), m3);
+    });
+
+    test("getScaling is the scaling decompose reports", () =>
+    {
+        const m = someMatrix();
+        const scaling = v3(0, 0, 0), rotation = new Float32Array(4), translation = v3(0, 0, 0);
+        Matrix.decompose(scaling, rotation, translation, m);
+        const out = Matrix.getScaling(v3(0, 0, 0), m);
+        assert.deepStrictEqual(out, scaling);
+        closeTo(out[0], 2);
+        closeTo(out[1], 3);
+        closeTo(out[2], 4);
+    });
+
+    test("fromRotationTranslation is fromScalingRotationTranslation with a unit scale", () =>
+    {
+        const expected = Matrix.fromScalingRotationTranslation(m16(), v3(1, 1, 1), unitQ(), v3(5, -6, 7));
+        expectMatrixNear(expected, Matrix.fromRotationTranslation(m16(), unitQ(), v3(5, -6, 7)), 1e-6);
+    });
+
+    test("fromRotationTranslationScaleOrigin is T(-o) * S(s) * R(q) * T(o) * T(v)", () =>
+    {
+        const q = unitQ(), v = v3(5, -6, 7), s = v3(2, 3, 4), o = v3(-1, 2, 0.5);
+        const expected = Matrix.fromTranslationValues(m16(), 1, -2, -0.5);
+        Matrix.multiply(expected, expected, Matrix.fromScaling(m16(), s));
+        Matrix.multiply(expected, expected, Matrix.fromQuat(m16(), q));
+        Matrix.multiply(expected, expected, Matrix.fromTranslation(m16(), o));
+        Matrix.multiply(expected, expected, Matrix.fromTranslation(m16(), v));
+        expectMatrixNear(expected, Matrix.fromRotationTranslationScaleOrigin(m16(), q, v, s, o));
+    });
+
+    test("adjoint is the inverse times the determinant, in place too", () =>
+    {
+        const m = someMatrix();
+        const expected = Matrix.scale(m16(), Matrix.invert(m16(), m), Matrix.determinant(m));
+        expectMatrixNear(expected, Matrix.adjoint(m16(), m), 1e-4);
+        assert.deepStrictEqual(Matrix.adjoint(m, m), Matrix.adjoint(m16(), someMatrix()));
+    });
+
+    test("frob, equals and multiplyScalarAndAdd", () =>
+    {
+        assert.strictEqual(Matrix.frob(Matrix.fromValues(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)), Math.sqrt(1496));
+
+        const near = someMatrix();
+        near[5] += 1e-6;
+        assert.strictEqual(Matrix.equals(someMatrix(), near), true);
+        near[5] += 1e-3;
+        assert.strictEqual(Matrix.equals(someMatrix(), near), false);
+        assert.strictEqual(Matrix.equals(someMatrix(), near, 1e-2), true);
+
+        const a = Matrix.fromValues(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+        const out = Matrix.multiplyScalarAndAdd(m16(), a, Matrix.create(), 2);
+        assert.deepStrictEqual(Array.from(out), [ 3, 2, 3, 4, 5, 8, 7, 8, 9, 10, 13, 12, 13, 14, 15, 18 ]);
+    });
+
+    test("frustum, perspectiveNO and orthoNO map depth to -1..1", () =>
+    {
+        const frustum = Matrix.frustum(m16(), -2, 4, -1, 3, 1, 10);
+        // The near plane's corners go to the clip corners at depth -1; the far plane's centre line to depth 1.
+        expectVec(Matrix.transformCoord(v3(0, 0, 0), v3(-2, -1, -1), frustum), [ -1, -1, -1 ]);
+        expectVec(Matrix.transformCoord(v3(0, 0, 0), v3(4, 3, -1), frustum), [ 1, 1, -1 ]);
+        closeTo(Matrix.transformCoord(v3(0, 0, 0), v3(0, 0, -10), frustum)[2], 1);
+
+        // A symmetric frustum is the field-of-view form.
+        const fovy = 2 * Math.atan(0.5);
+        expectMatrixNear(Matrix.frustum(m16(), -1, 1, -0.5, 0.5, 1, 10), Matrix.perspectiveNO(m16(), fovy, 2, 1, 10), 1e-6);
+        assert.deepStrictEqual(Matrix.perspectiveNODegrees(m16(), 60, 1.5, 0.1, 100), Matrix.perspectiveNO(m16(), 60 * Math.PI / 180, 1.5, 0.1, 100));
+
+        // An infinite far plane.
+        const infinite = Matrix.perspectiveNO(m16(), fovy, 2, 1, Infinity);
+        assert.strictEqual(infinite[10], -1);
+        assert.strictEqual(infinite[14], -2);
+
+        const ortho = Matrix.orthoNO(m16(), -2, 4, -1, 3, 1, 10);
+        expectVec(Matrix.transformCoord(v3(0, 0, 0), v3(-2, -1, -1), ortho), [ -1, -1, -1 ]);
+        expectVec(Matrix.transformCoord(v3(0, 0, 0), v3(4, 3, -10), ortho), [ 1, 1, 1 ]);
+    });
+
+    test("perspectiveFromFieldOfView with four equal half angles is perspectiveZO", () =>
+    {
+        const fov = { upDegrees: 30, downDegrees: 30, leftDegrees: 30, rightDegrees: 30 };
+        const expected = Matrix.perspectiveZODegrees(m16(), 60, 1, 0.1, 100);
+        expectMatrixNear(expected, Matrix.perspectiveFromFieldOfView(m16(), fov, 0.1, 100), 1e-6);
+        // Unequal angles move the centre.
+        const offCentre = Matrix.perspectiveFromFieldOfView(m16(), { upDegrees: 40, downDegrees: 20, leftDegrees: 10, rightDegrees: 30 }, 0.1, 100);
+        assert.ok(offCentre[8] > 0 && offCentre[9] > 0);
+    });
+
+    test("targetTo is the inverse of lookAt", () =>
+    {
+        const eye = v3(3, 4, -5), target = v3(-2, 1, 6), up = v3(0, 1, 0);
+        const world = Matrix.targetTo(m16(), eye, target, up);
+        const view = Matrix.lookAt(m16(), eye, target, up);
+        expectMatrixNear(Matrix.create(), Matrix.multiply(m16(), world, view));
+        // The translation is the eye, and the -Z row points at the target.
+        assert.deepStrictEqual([ world[12], world[13], world[14] ], [ 3, 4, -5 ]);
+        const distance = Math.hypot(5, 3, 11);
+        expectVec(v3(-world[8], -world[9], -world[10]), [ -5 / distance, -3 / distance, 11 / distance ]);
+    });
+
+    test("rotateXBefore, rotateYBefore and rotateZBefore are the axis rotation times m", () =>
+    {
+        // gl-matrix's mat4.rotateX(out, m, angle): Carbon's RotationXMatrix(angle) * m, the rotation applied first.
+        const forms = [
+            [ Matrix.rotateXBefore, Matrix.rotateXBeforeDegrees, Matrix.fromXRotation ],
+            [ Matrix.rotateYBefore, Matrix.rotateYBeforeDegrees, Matrix.fromYRotation ],
+            [ Matrix.rotateZBefore, Matrix.rotateZBeforeDegrees, Matrix.fromZRotation ]
+        ];
+        for (const [ rotate, rotateDegrees, fromRotation ] of forms)
+        {
+            const rotation = fromRotation(m16(), 0.7);
+            const expected = Matrix.multiply(m16(), rotation, someMatrix());
+            const out = rotate(m16().fill(9), 0.7, someMatrix());
+            expectMatrixNear(expected, out);
+            // The rotation comes first, so m's translation row stands.
+            assert.deepStrictEqual([ out[12], out[13], out[14] ], [ 5, -6, 7 ]);
+            // Negative control: m * R turns the translation.
+            const swapped = Matrix.multiply(m16(), someMatrix(), rotation);
+            assert.ok(Math.abs(swapped[12] - out[12]) + Math.abs(swapped[13] - out[13]) + Math.abs(swapped[14] - out[14]) > 1);
+            // In place.
+            const m = someMatrix();
+            assert.deepStrictEqual(rotate(m, 0.7, m), out);
+            assert.deepStrictEqual(rotateDegrees(m16(), 37, someMatrix()), rotate(m16(), 37 * Math.PI / 180, someMatrix()));
+        }
+    });
+
+    function expectVec(actual, expected)
+    {
+        for (let i = 0; i < expected.length; ++i) closeTo(actual[i], expected[i], `[${i}]`);
+    }
 });
