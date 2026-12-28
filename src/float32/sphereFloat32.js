@@ -1,7 +1,7 @@
 // Source: math/include/Sphere_inline.h and math/src/Sphere.cpp
 
 /** Internal float32 Sphere kernels, pending complete precision-table selection. */
-export const sphereFloat32 = { fromBox, fromBoxTransformed, includePoint, includeSphere, isPointInside, isSphereInside, transform };
+export const sphereFloat32 = { fromBox, fromBoxTransformed, includePoint, includeSphere, intersectsSphere, isPointInside, isSphereInside, transform };
 
 /**
  * Carbon: LengthSq (math/include/Vector3_inline.h:169-172)
@@ -120,7 +120,9 @@ function includePoint(s, pos)
 
 /**
  * Carbon: Sphere::IncludeSphere (math/include/Sphere_inline.h:72-95)
- * Preserves the donor no-op when either sphere contains the other.
+ * Fix (Sphere_inline.h:83-87; Carbon known defect CE-385): Carbon returns without change when either sphere lies
+ * inside the other, so a sphere inside the added one stays the smaller sphere; ours takes the added sphere, which
+ * holds both.
  * @param {Float32Array} s Receiving sphere.
  * @param {Float32Array} other Included sphere.
  * @returns {Float32Array} s
@@ -134,7 +136,13 @@ function includeSphere(s, other)
         s[0] = ox; s[1] = oy; s[2] = oz; s[3] = otherRadius;
         return s;
     }
-    if (isSphereInside(s, other) || isSphereInside(other, s)) return s;
+    if (isSphereInside(s, other)) return s;
+    // Fix (Sphere_inline.h:83-87; Carbon known defect CE-385): Carbon returns here too, keeping the smaller sphere.
+    if (isSphereInside(other, s))
+    {
+        s[0] = ox; s[1] = oy; s[2] = oz; s[3] = otherRadius;
+        return s;
+    }
     const f = Math.fround;
     const x = s[0], y = s[1], z = s[2], radius = s[3];
     const dx = f(ox - x), dy = f(oy - y), dz = f(oz - z);
@@ -145,6 +153,21 @@ function includeSphere(s, other)
     s[2] = f(z + f(t * dz));
     s[3] = f(0.5 * f(f(radius + otherRadius) + magnitude));
     return s;
+}
+
+/**
+ * Modelled on: EveChildMesh::IsCastingShadow (trinity/trinity/Eve/SpaceObject/Children/EveChildMesh.cpp:344-357)
+ * Rounds the centre difference, its squared length and the squared radius sum; the comparison is strict.
+ * @param {Float32Array} a First sphere.
+ * @param {Float32Array} b Second sphere.
+ * @returns {boolean} Whether the spheres overlap.
+ */
+function intersectsSphere(a, b)
+{
+    const f = Math.fround;
+    const squaredDist = lengthSq3(f(a[0] - b[0]), f(a[1] - b[1]), f(a[2] - b[2]));
+    const radius = f(a[3] + b[3]);
+    return f(squaredDist - f(radius * radius)) < 0;
 }
 
 /**

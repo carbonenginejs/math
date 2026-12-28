@@ -1,6 +1,7 @@
 ﻿import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Sphere } from "../src/Sphere.js";
+import { sphereFloat32 } from "../src/float32/sphereFloat32.js";
 
 function closeTo(expected, actual, message)
 {
@@ -94,6 +95,58 @@ describe("Sphere", () =>
         const t = Sphere.create();
         Sphere.includeSphere(t, other);
         assert.deepEqual(Array.from(t), Array.from(other));
+    });
+
+    it("includeSphere takes the added sphere when it encloses the current one (CE-385)", () =>
+    {
+        // Carbon keeps the smaller sphere here (Sphere_inline.h:83-87)
+        const s = Sphere.fromValues(1, 0, 0, 1);
+        const big = Sphere.fromValues(0, 0, 0, 5);
+        assert.equal(Sphere.includeSphere(s, big), s);
+        assert.deepEqual(Array.from(s), [0, 0, 0, 5]);
+
+        // the current sphere enclosing the added one still stays as it is
+        Sphere.includeSphere(s, Sphere.fromValues(1, 0, 0, 1));
+        assert.deepEqual(Array.from(s), [0, 0, 0, 5]);
+
+        // equal spheres: unchanged
+        Sphere.includeSphere(s, Sphere.fromValues(0, 0, 0, 5));
+        assert.deepEqual(Array.from(s), [0, 0, 0, 5]);
+
+        // the float32 kernel carries the same fix
+        const f = Sphere.fromValues(1, 0, 0, 1);
+        sphereFloat32.includeSphere(f, big);
+        assert.deepEqual(Array.from(f), [0, 0, 0, 5]);
+        sphereFloat32.includeSphere(f, Sphere.fromValues(1, 0, 0, 1));
+        assert.deepEqual(Array.from(f), [0, 0, 0, 5]);
+        const g = Sphere.fromValues(0, 0, 0, 1);
+        sphereFloat32.includeSphere(g, Sphere.fromValues(4, 0, 0, 1));
+        assert.deepEqual(Array.from(g), [2, 0, 0, 3]);
+    });
+
+    it("intersectsSphere: overlap is strict, as EveChildMesh.cpp:344-357", () =>
+    {
+        const a = Sphere.fromValues(0, 0, 0, 1);
+        const kernels = [Sphere.intersectsSphere, sphereFloat32.intersectsSphere];
+        for (const intersectsSphere of kernels)
+        {
+            // overlapping, and symmetric
+            assert.equal(intersectsSphere(a, Sphere.fromValues(1.5, 0, 0, 1)), true);
+            assert.equal(intersectsSphere(Sphere.fromValues(1.5, 0, 0, 1), a), true);
+            // apart
+            assert.equal(intersectsSphere(a, Sphere.fromValues(0, 3, 0, 1)), false);
+            // touching at one point is not an overlap
+            assert.equal(intersectsSphere(a, Sphere.fromValues(2, 0, 0, 1)), false);
+            // one inside the other, and the same sphere
+            assert.equal(intersectsSphere(a, Sphere.fromValues(0.1, 0, 0, 0.2)), true);
+            assert.equal(intersectsSphere(a, a), true);
+            // a point (radius 0) inside, on and outside
+            assert.equal(intersectsSphere(a, Sphere.fromValues(0, 0, 0.5, 0)), true);
+            assert.equal(intersectsSphere(a, Sphere.fromValues(0, 0, 1, 0)), false);
+            assert.equal(intersectsSphere(a, Sphere.fromValues(0, 0, 2, 0)), false);
+            // two coincident points do not overlap
+            assert.equal(intersectsSphere(Sphere.fromValues(1, 1, 1, 0), Sphere.fromValues(1, 1, 1, 0)), false);
+        }
     });
 
     it("isPointInside honours the 1e-4 squared epsilon and rejects on uninitialized", () =>

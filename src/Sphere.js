@@ -294,6 +294,9 @@ export class Sphere
 
     /**
      * Grows the sphere in place to include another sphere (mutates s)  // Sphere_inline.h:72
+     * Fix (Sphere_inline.h:83-87; Carbon known defect CE-385): Carbon returns without change when either sphere lies
+     * inside the other, so a sphere inside the added one stays the smaller sphere; ours takes the added sphere, which
+     * holds both.
      * @param {sphere} s
      * @param {sphere} other
      * @returns {sphere}
@@ -313,8 +316,17 @@ export class Sphere
             return s;
         }
         // do not update if is inside
-        if (Sphere.isSphereInside(s, other) || Sphere.isSphereInside(other, s))
+        if (Sphere.isSphereInside(s, other))
         {
+            return s;
+        }
+        // Fix (Sphere_inline.h:83-87; Carbon known defect CE-385): Carbon returns here too, keeping the smaller sphere.
+        if (Sphere.isSphereInside(other, s))
+        {
+            s[0] = other[0];
+            s[1] = other[1];
+            s[2] = other[2];
+            s[3] = other[3];
             return s;
         }
 
@@ -372,6 +384,24 @@ export class Sphere
             dy = other[1] - s[1],
             dz = other[2] - s[2];
         return dx * dx + dy * dy + dz * dz <= (s[3] - other[3]) * (s[3] - other[3]);
+    }
+
+    /**
+     * True when two spheres overlap: the squared distance between the centres is less than the squared sum of the
+     * radii. The comparison is strict, as the donor's, so spheres that only touch do not overlap.
+     * Modelled on: EveChildMesh::IsCastingShadow (trinity/trinity/Eve/SpaceObject/Children/EveChildMesh.cpp:344-357),
+     * which tests its bounding sphere against a position and radius inline.
+     * @param {sphere} a
+     * @param {sphere} b
+     * @returns {Boolean}
+     */
+    static intersectsSphere(a, b)
+    {
+        const dx = a[0] - b[0],
+            dy = a[1] - b[1],
+            dz = a[2] - b[2];
+        const radius = a[3] + b[3];
+        return dx * dx + dy * dy + dz * dz - radius * radius < 0;
     }
 
     /**
