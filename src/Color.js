@@ -1,4 +1,5 @@
 import { Vector4 } from "./Vector4.js";
+import { linearFromSRGB, srgbFromLinear } from "./scalar.js";
 
 // Carbon Color, ported literally from math (Color.h / Color_inline.h;
 // src\Color.cpp holds no definitions). Storage is a plain Float32Array [r, g, b, a].
@@ -262,9 +263,9 @@ export class Color
     static fromSRGB(out, srgb)
     {
         const a = srgb[3];
-        out[0] = srgbToLinear(srgb[0]);
-        out[1] = srgbToLinear(srgb[1]);
-        out[2] = srgbToLinear(srgb[2]);
+        out[0] = linearFromSRGB(srgb[0]);
+        out[1] = linearFromSRGB(srgb[1]);
+        out[2] = linearFromSRGB(srgb[2]);
         out[3] = a;
         return out;
     } // Tr2CurveColorMixer.cpp:72
@@ -282,9 +283,9 @@ export class Color
     static toSRGB(out, linear)
     {
         const a = linear[3];
-        out[0] = linearToSRGB(linear[0]);
-        out[1] = linearToSRGB(linear[1]);
-        out[2] = linearToSRGB(linear[2]);
+        out[0] = srgbFromLinear(linear[0]);
+        out[1] = srgbFromLinear(linear[1]);
+        out[2] = srgbFromLinear(linear[2]);
         out[3] = a;
         return out;
     }
@@ -411,33 +412,3 @@ export class Color
     } // TriColor.cpp:78
 }
 
-/**
- * Carbon: Tr2CurveColorMixer::InvertLinearValue (trinity/trinity/Curves/Tr2CurveColorMixer.cpp:81-89)
- * One sRGB channel to linear.
- * @param {number} x sRGB channel.
- * @returns {number} Linear channel, a float.
- */
-function srgbToLinear(x)
-{
-    x = f32(x);
-    if (x < f32(0.04045))
-    {
-        return f32(x / f32(12.92));
-    }
-    return f32(Math.pow(f32(f32(x + f32(0.055)) / f32(1.055)), f32(2.4)));
-}
-
-/**
- * Ours: one linear channel to sRGB, the inverse of srgbToLinear in the same float steps.
- * @param {number} x Linear channel.
- * @returns {number} sRGB channel, a float.
- */
-function linearToSRGB(x)
-{
-    x = f32(x);
-    if (x < f32(0.0031308))
-    {
-        return f32(x * f32(12.92));
-    }
-    return f32(f32(f32(1.055) * f32(Math.pow(x, f32(1 / f32(2.4))))) - f32(0.055));
-}
