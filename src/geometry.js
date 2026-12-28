@@ -1,10 +1,19 @@
-// Ours: the mesh rebuild helpers the format readers share (face normals, generated vertex normals, tangents and
-// binormals, bounds). Carbon's maths has no such group; these are the runtime's former `mesh` helpers, moved whole.
-// They take plain or typed arrays and keep their arithmetic exactly: the vector operations they had from gl-matrix
-// (cross, a length as the square root of the summed squares, a normalize through the reciprocal square root) are
-// written out, so every result is what it was.
+// Ours: the mesh rebuild helpers the format readers share (generated vertex normals, tangents and binormals,
+// bounds). Carbon's maths has no such group; these are the runtime's former `mesh` helpers, moved whole. They take
+// plain or typed arrays and keep their arithmetic exactly: the vector operations they had from gl-matrix (cross, a
+// length as the square root of the summed squares, a normalize through the reciprocal square root) are written out,
+// so every result is what it was.
 // Carbon's: `intersectTri` and `intersectTriEdges`, the ray and triangle tests from trinity's GeometryUtils, and
-// `squaredDistanceToSegment`, Destiny's point and segment distance, with `closestPointOnSegment` modelled on it.
+// Destiny's loose-shape maths, in double as Destiny's `Vector3d` works: the triangle functions of
+// destiny/src/Triangle.cpp (`triangleNormal`, `closestPointOnTriangle`, `isPointInTriangle`), the sweeps of
+// destiny/src/Collision.cpp (`sphereFirstContactPoint`, `intersectSegmentSphere`, `intersectSphereTriangle`,
+// `collideTwoSpheres`), `collideSphereRectangle` from destiny/src/BoxShape.cpp, and `squaredDistanceToSegment`,
+// with `closestPointOnSegment` modelled on it. Destiny's segment and plane test is `Plane.intersectSegment`.
+// A Destiny function keeps Carbon's outputs: the collision point, the collision time and the normal are separate
+// caller-owned arrays (the time is element 0 of its array), and a miss leaves whatever Carbon had written by then.
+
+import { Plane } from "./Plane.js";
+import { solveQuadratic } from "./polynomial.js";
 
 function validatePositions(positions)
 {
@@ -31,10 +40,11 @@ function validateIndices(indices, vertexCount)
 }
 
 /**
- * Ours: a triangle's unit face normal, into `out`. A triangle with no area leaves the unnormalized zero.
- *
- * @meta.cjs
- * @param {ArrayLike<number>} out Receiving xyz vector.
+ * Carbon: Triangle::GetNormal (destiny/src/Triangle.cpp:14-20)
+ * A triangle's unit face normal, (b - a) x (c - a) scaled by the reciprocal of its length, in double as Destiny's
+ * `Vector3d::Normalize` works (destiny/src/Vector3d.h:61-71). A triangle with no area gives the zero vector.
+ * `RectangleShape`'s normal is the same arithmetic (destiny/src/BoxShape.cpp:15-17).
+ * @param {ArrayLike<number>} out Receiving xyz vector; may be a, b or c.
  * @param {ArrayLike<number>} a First xyz vertex.
  * @param {ArrayLike<number>} b Second xyz vertex.
  * @param {ArrayLike<number>} c Third xyz vertex.
@@ -50,21 +60,25 @@ export function triangleNormal(out, a, b, c)
         acY = c[1] - a[1],
         acZ = c[2] - a[2];
 
-    out[0] = abY * acZ - abZ * acY;
-    out[1] = abZ * acX - abX * acZ;
-    out[2] = abX * acY - abY * acX;
+    const
+        x = abY * acZ - abZ * acY,
+        y = abZ * acX - abX * acZ,
+        z = abX * acY - abY * acX;
 
-    const length = Math.sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
-
-    if (length > 0)
+    let norm = Math.sqrt(x * x + y * y + z * z);
+    if (norm === 0.0)
     {
-        out[0] /= length;
-        out[1] /= length;
-        out[2] /= length;
+        out[0] = x;
+        out[1] = y;
+        out[2] = z;
+        return out;
     }
-
+    norm = 1.0 / norm;
+    out[0] = x * norm;
+    out[1] = y * norm;
+    out[2] = z * norm;
     return out;
-}
+} // Triangle.cpp:14
 
 /**
  * Ours: twice a triangle's area, the length of its edges' cross product.
@@ -637,6 +651,434 @@ export function closestPointOnSegment(out, a, ab, p)
     out[2] = az + b * abz;
     return out;
 }
+
+/**
+ * Carbon: Triangle::GetClosestPoint (destiny/src/Triangle.cpp:22-78)
+ * The point of a triangle closest to a point, by the triangle's Voronoi regions: a vertex, a point on an edge, or
+ * a point of the face. In double.
+ * @see Ericson 2004, Real-Time Collision Detection, §5.1.5 (REFERENCES.md)
+ * @param {ArrayLike<number>} out Receives the closest point; may be a, b, c or p.
+ * @param {ArrayLike<number>} a First triangle vertex.
+ * @param {ArrayLike<number>} b Second triangle vertex.
+ * @param {ArrayLike<number>} c Third triangle vertex.
+ * @param {ArrayLike<number>} p The point.
+ * @returns {ArrayLike<number>} out
+ */
+export function closestPointOnTriangle(out, a, b, c, p)
+{
+    const
+        ax = a[0], ay = a[1], az = a[2],
+        bx = b[0], by = b[1], bz = b[2],
+        cx = c[0], cy = c[1], cz = c[2],
+        px = p[0], py = p[1], pz = p[2];
+
+    const
+        abx = bx - ax, aby = by - ay, abz = bz - az,
+        acx = cx - ax, acy = cy - ay, acz = cz - az;
+
+    const
+        apx = px - ax, apy = py - ay, apz = pz - az,
+        d1 = abx * apx + aby * apy + abz * apz,
+        d2 = acx * apx + acy * apy + acz * apz;
+
+    if (d1 <= 0.0 && d2 <= 0.0)
+    {
+        out[0] = ax;
+        out[1] = ay;
+        out[2] = az;
+        return out;
+    }
+
+    const
+        bpx = px - bx, bpy = py - by, bpz = pz - bz,
+        d3 = abx * bpx + aby * bpy + abz * bpz,
+        d4 = acx * bpx + acy * bpy + acz * bpz;
+
+    if (d3 >= 0.0 && d4 <= d3)
+    {
+        out[0] = bx;
+        out[1] = by;
+        out[2] = bz;
+        return out;
+    }
+
+    const vc = d1 * d4 - d3 * d2;
+    if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0)
+    {
+        const v = d1 / (d1 - d3);
+        out[0] = ax + abx * v;
+        out[1] = ay + aby * v;
+        out[2] = az + abz * v;
+        return out;
+    }
+
+    const
+        cpx = px - cx, cpy = py - cy, cpz = pz - cz,
+        d5 = abx * cpx + aby * cpy + abz * cpz,
+        d6 = acx * cpx + acy * cpy + acz * cpz;
+
+    if (d6 > 0.0 && d5 <= d6)
+    {
+        out[0] = cx;
+        out[1] = cy;
+        out[2] = cz;
+        return out;
+    }
+
+    const vb = d5 * d2 - d1 * d6;
+    if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0)
+    {
+        const w = d2 / (d2 - d6);
+        out[0] = ax + acx * w;
+        out[1] = ay + acy * w;
+        out[2] = az + acz * w;
+        return out;
+    }
+
+    const va = d3 * d6 - d5 * d4;
+    if (va <= 0.0 && (d4 - d3) >= 0.0 && d5 - d6 >= 0.0)
+    {
+        const w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        out[0] = bx + (cx - bx) * w;
+        out[1] = by + (cy - by) * w;
+        out[2] = bz + (cz - bz) * w;
+        return out;
+    }
+
+    const
+        denom = 1.0 / (va + vb + vc),
+        v = vb * denom,
+        w = vc * denom;
+
+    out[0] = ax + abx * v + acx * w;
+    out[1] = ay + aby * v + acy * w;
+    out[2] = az + abz * v + acz * w;
+    return out;
+} // Triangle.cpp:22
+
+/**
+ * Carbon: Triangle::ContainsPoint (destiny/src/Triangle.cpp:80-99)
+ * Whether a point lies within a triangle, by its barycentric weights on the edges from a. In double.
+ * Quirk (Triangle.cpp:80-99; Carbon known defect CE-512): the test is `u + v < 1`, strict, so a point on the edge
+ * from b to c is outside while the other two edges are inside; and nothing tests the point against the triangle's
+ * plane, so a point off the plane is inside when its projection is. A triangle with no area contains nothing.
+ * Reproduced as Carbon has it.
+ * @param {ArrayLike<number>} a First triangle vertex.
+ * @param {ArrayLike<number>} b Second triangle vertex.
+ * @param {ArrayLike<number>} c Third triangle vertex.
+ * @param {ArrayLike<number>} p The point.
+ * @returns {boolean} True when the point's projection is within the triangle.
+ */
+export function isPointInTriangle(a, b, c, p)
+{
+    const
+        ax = a[0], ay = a[1], az = a[2],
+        v0x = c[0] - ax, v0y = c[1] - ay, v0z = c[2] - az,
+        v1x = b[0] - ax, v1y = b[1] - ay, v1z = b[2] - az,
+        v2x = p[0] - ax, v2y = p[1] - ay, v2z = p[2] - az;
+
+    const
+        dot00 = v0x * v0x + v0y * v0y + v0z * v0z,
+        dot01 = v0x * v1x + v0y * v1y + v0z * v1z,
+        dot02 = v0x * v2x + v0y * v2y + v0z * v2z,
+        dot11 = v1x * v1x + v1y * v1y + v1z * v1z,
+        dot12 = v1x * v2x + v1y * v2y + v1z * v2z;
+
+    // Compute barycentric coordinates
+    const
+        invDenom = 1.0 / (dot00 * dot11 - dot01 * dot01),
+        u = (dot11 * dot02 - dot01 * dot12) * invDenom,
+        v = (dot00 * dot12 - dot01 * dot02) * invDenom;
+
+    // Check if point is in triangle
+    return (u >= 0) && (v >= 0) && (u + v < 1);
+} // Triangle.cpp:80
+
+/**
+ * Carbon: GetPointOnBallThatFirstIntersectsPlane (destiny/src/Collision.cpp:6-9)
+ * The point of a ball that first meets a plane facing it: ballPos - planeNormal * ballRadius. In double.
+ * @param {ArrayLike<number>} out Receives the point; may be ballPos or planeNormal.
+ * @param {ArrayLike<number>} ballPos The ball's centre.
+ * @param {number} ballRadius The ball's radius.
+ * @param {ArrayLike<number>} planeNormal The plane's normal, towards the ball.
+ * @returns {ArrayLike<number>} out
+ */
+export function sphereFirstContactPoint(out, ballPos, ballRadius, planeNormal)
+{
+    out[0] = ballPos[0] - planeNormal[0] * ballRadius;
+    out[1] = ballPos[1] - planeNormal[1] * ballRadius;
+    out[2] = ballPos[2] - planeNormal[2] * ballRadius;
+    return out;
+} // Collision.cpp:6
+
+/**
+ * Carbon: IntersectSegmentSphere (destiny/src/Collision.cpp:29-65)
+ * Where the segment from p0 to p1 first meets a sphere, in double. The time is a fraction of the segment, 0 at p0
+ * and 1 at p1; a segment that starts inside the sphere hits at p0, at time 0. A segment that reaches the sphere
+ * only past p1 misses, with the time it would have hit at already written, as Carbon writes it.
+ * Fix (Collision.cpp:50-63; Carbon known defect CE-513): for a segment with no length that starts exactly on the
+ * sphere, Carbon divides the zero distance by the zero length, and returns true with a NaN time and a NaN point,
+ * since its comparisons do not reject NaN. We return false and write nothing.
+ * @param {ArrayLike<number>} collisionPoint Receives the hit point on a hit; may be p0, p1 or spherePos.
+ * @param {ArrayLike<number>} collisionTime Receives the time at element 0, on a hit and on a miss past p1.
+ * @param {ArrayLike<number>} p0 The segment's start.
+ * @param {ArrayLike<number>} p1 The segment's end.
+ * @param {ArrayLike<number>} spherePos The sphere's centre.
+ * @param {number} sphereRad The sphere's radius.
+ * @returns {boolean} True on a hit.
+ */
+export function intersectSegmentSphere(collisionPoint, collisionTime, p0, p1, spherePos, sphereRad)
+{
+    const
+        p0x = p0[0], p0y = p0[1], p0z = p0[2],
+        dx = p1[0] - p0x, dy = p1[1] - p0y, dz = p1[2] - p0z;
+
+    // normalizedDirection.Normalize(): a direction with no length stays as it is
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    let nx = dx, ny = dy, nz = dz;
+    if (length !== 0.0)
+    {
+        const norm = 1.0 / length;
+        nx *= norm;
+        ny *= norm;
+        nz *= norm;
+    }
+
+    const
+        mx = p0x - spherePos[0], my = p0y - spherePos[1], mz = p0z - spherePos[2],
+        b = mx * nx + my * ny + mz * nz,
+        c = mx * mx + my * my + mz * mz - sphereRad * sphereRad;
+
+    if (c > 0.0 && b > 0.0)
+    {
+        return false;
+    }
+
+    const discriminant = b * b - c;
+    if (discriminant < 0.0)
+    {
+        return false;
+    }
+
+    let time = -b - Math.sqrt(discriminant);
+    if (time < 0.0)
+    {
+        time = 0.0;
+    }
+    else
+    {
+        // Fix (Collision.cpp:57; Carbon known defect CE-513): Carbon divides by the zero length here.
+        if (length === 0.0)
+        {
+            return false;
+        }
+        time /= length;
+    }
+    collisionTime[0] = time;
+    if (time > 1.0)
+    {
+        return false;
+    }
+    collisionPoint[0] = p0x + dx * time;
+    collisionPoint[1] = p0y + dy * time;
+    collisionPoint[2] = p0z + dz * time;
+    return true;
+} // Collision.cpp:29
+
+/**
+ * Carbon: IntersectSphereTriangle (destiny/src/Collision.cpp:67-106)
+ * A moving sphere against a one-sided triangle, in double. The sphere's leading point is swept along the velocity
+ * against the triangle's plane; if that hit is outside the triangle, the triangle's point closest to it is cast
+ * back along the velocity against the sphere. The time is a fraction of the velocity. The leading point is the one
+ * furthest against the triangle's normal, so a sphere moving along the plane or away from its front misses, one
+ * that starts already through the plane misses, and one coming from behind hits only when its far side crosses.
+ * A miss keeps Carbon's writes: the plane test's time once the sweep is not parallel to the plane, and, when the
+ * plane hit was outside the triangle, the closest point in collisionPoint, the negated velocity in normal and
+ * whatever time `intersectSegmentSphere` wrote.
+ * The inputs are read as Carbon's by-value arguments are: an output may be spherePosition or sphereVelocity.
+ * @param {ArrayLike<number>} collisionPoint Receives the point of the triangle that is hit.
+ * @param {ArrayLike<number>} collisionTime Receives the time at element 0.
+ * @param {ArrayLike<number>} normal Receives the unit normal of the contact: the triangle's for a hit on its
+ *   face, from the hit point towards the sphere's centre for a hit on an edge or a vertex.
+ * @param {ArrayLike<number>} spherePosition The sphere's centre at the start.
+ * @param {number} sphereRadius The sphere's radius.
+ * @param {ArrayLike<number>} sphereVelocity The sphere's displacement over the tested interval.
+ * @param {ArrayLike<number>} a First triangle vertex.
+ * @param {ArrayLike<number>} b Second triangle vertex.
+ * @param {ArrayLike<number>} c Third triangle vertex.
+ * @returns {boolean} True on a hit.
+ */
+export function intersectSphereTriangle(collisionPoint, collisionTime, normal, spherePosition, sphereRadius,
+    sphereVelocity, a, b, c)
+{
+    const vx = sphereVelocity[0], vy = sphereVelocity[1], vz = sphereVelocity[2];
+    SPHERE_POSITION[0] = spherePosition[0];
+    SPHERE_POSITION[1] = spherePosition[1];
+    SPHERE_POSITION[2] = spherePosition[2];
+
+    triangleNormal(TRIANGLE_NORMAL, a, b, c);
+    sphereFirstContactPoint(SEGMENT_P0, SPHERE_POSITION, sphereRadius, TRIANGLE_NORMAL);
+    SEGMENT_P1[0] = SEGMENT_P0[0] + vx;
+    SEGMENT_P1[1] = SEGMENT_P0[1] + vy;
+    SEGMENT_P1[2] = SEGMENT_P0[2] + vz;
+    // Planed plane(triangle.a, triangleNormal): our plane stores -d, which Plane.intersectSegment negates back
+    Plane.fromPointNormal(TRIANGLE_PLANE, a, TRIANGLE_NORMAL);
+
+    if (!Plane.intersectSegment(HIT_POINT, collisionTime, SEGMENT_P0, SEGMENT_P1, TRIANGLE_PLANE))
+    {
+        return false;
+    }
+    if (isPointInTriangle(a, b, c, HIT_POINT))
+    {
+        collisionPoint[0] = HIT_POINT[0];
+        collisionPoint[1] = HIT_POINT[1];
+        collisionPoint[2] = HIT_POINT[2];
+        normal[0] = TRIANGLE_NORMAL[0];
+        normal[1] = TRIANGLE_NORMAL[1];
+        normal[2] = TRIANGLE_NORMAL[2];
+        return true;
+    }
+
+    // The collision is not inside the triangle. If there is a collision, it will be on the point on the triangle
+    // that is closest to the collision point.
+    closestPointOnTriangle(HIT_POINT, a, b, c, HIT_POINT);
+    collisionPoint[0] = HIT_POINT[0];
+    collisionPoint[1] = HIT_POINT[1];
+    collisionPoint[2] = HIT_POINT[2];
+
+    // Cast a ray from the possible intersection point towards the sphere to find out if the latter intersects
+    // the former.
+    SEGMENT_P1[0] = HIT_POINT[0] - vx;
+    SEGMENT_P1[1] = HIT_POINT[1] - vy;
+    SEGMENT_P1[2] = HIT_POINT[2] - vz;
+    normal[0] = -vx;
+    normal[1] = -vy;
+    normal[2] = -vz;
+    if (!intersectSegmentSphere(IMPACT_POINT, collisionTime, HIT_POINT, SEGMENT_P1, SPHERE_POSITION, sphereRadius))
+    {
+        return false;
+    }
+
+    // normal = spherePosition - impactPointOnSphere; normal.Normalize()
+    const
+        nx = SPHERE_POSITION[0] - IMPACT_POINT[0],
+        ny = SPHERE_POSITION[1] - IMPACT_POINT[1],
+        nz = SPHERE_POSITION[2] - IMPACT_POINT[2];
+    let norm = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (norm === 0.0)
+    {
+        normal[0] = nx;
+        normal[1] = ny;
+        normal[2] = nz;
+        return true;
+    }
+    norm = 1.0 / norm;
+    normal[0] = nx * norm;
+    normal[1] = ny * norm;
+    normal[2] = nz * norm;
+    return true;
+} // Collision.cpp:67
+
+/**
+ * Carbon: CollideTwoSpheres (destiny/src/Collision.cpp:108-135)
+ * When two spheres moving in straight lines first touch, in double: p moves from p0 to p1 while q moves from q0
+ * to q1, and they touch when their centres are collRadius apart. The time is a fraction of the movement.
+ * Fix (Collision.cpp:123; Carbon known defect CE-509): the roots come from `solveQuadratic`, which has Carbon's
+ * `Quadratic` fixed. It matters only when the squared relative movement underflows to 0 while the movement is not
+ * 0: Carbon's roots are then NaN or infinite and it returns -1, where we test the linear root.
+ * @param {ArrayLike<number>} p0 The first sphere's centre at the start.
+ * @param {ArrayLike<number>} p1 The first sphere's centre at the end.
+ * @param {ArrayLike<number>} q0 The second sphere's centre at the start.
+ * @param {ArrayLike<number>} q1 The second sphere's centre at the end.
+ * @param {number} collRadius The distance between the centres at contact, the sum of the two radii.
+ * @returns {number} The time of first contact in [0, 1]; 0 when they already overlap at the start; -1 when they
+ *   do not touch.
+ */
+export function collideTwoSpheres(p0, p1, q0, q1, collRadius)
+{
+    const
+        p0q0x = p0[0] - q0[0], p0q0y = p0[1] - q0[1], p0q0z = p0[2] - q0[2],
+        p0q0_2 = p0q0x * p0q0x + p0q0y * p0q0y + p0q0z * p0q0z;
+
+    // We are already in collision, return current time as collision time
+    if (p0q0_2 <= collRadius * collRadius)
+    {
+        return 0.0;
+    }
+
+    const
+        dpqx = (p1[0] - p0[0]) - (q1[0] - q0[0]),
+        dpqy = (p1[1] - p0[1]) - (q1[1] - q0[1]),
+        dpqz = (p1[2] - p0[2]) - (q1[2] - q0[2]),
+        dpq_2 = dpqx * dpqx + dpqy * dpqy + dpqz * dpqz,
+        p0q0dpq = p0q0x * dpqx + p0q0y * dpqy + p0q0z * dpqz;
+
+    if (solveQuadratic(ROOTS, dpq_2, 2.0 * p0q0dpq, p0q0_2 - collRadius * collRadius))
+    {
+        // We have a bona fide collision. Just a question of when
+        // Use the fact that s2 <= s1, always, and that we are not starting in overlap, meaning the collisions are
+        // both positive or both negative.
+        const s2 = ROOTS[1];
+        if (s2 >= 0.0 && s2 <= 1.0)
+        {
+            return s2;
+        }
+    }
+
+    // No collision, return -1.0
+    return -1.0;
+} // Collision.cpp:108
+
+/**
+ * Carbon: RectangleShape::CollideWithSphere (destiny/src/BoxShape.cpp:20-32)
+ * A moving sphere against a one-sided rectangle, in double: `intersectSphereTriangle` on the half of the rectangle
+ * the sphere is heading for, the triangle (a, c, d) or (a, b, c), chosen by the side of the diagonal from a to c
+ * the velocity points to. The outputs, and what a miss leaves in them, are `intersectSphereTriangle`'s.
+ * @param {ArrayLike<number>} collisionPoint Receives the point of the rectangle that is hit.
+ * @param {ArrayLike<number>} collisionTime Receives the time at element 0.
+ * @param {ArrayLike<number>} normal Receives the unit normal of the contact.
+ * @param {ArrayLike<number>} spherePosition The sphere's centre at the start.
+ * @param {number} sphereRadius The sphere's radius.
+ * @param {ArrayLike<number>} sphereVelocity The sphere's displacement over the tested interval.
+ * @param {ArrayLike<number>} a First rectangle vertex.
+ * @param {ArrayLike<number>} b Second rectangle vertex.
+ * @param {ArrayLike<number>} c Third rectangle vertex, opposite the first.
+ * @param {ArrayLike<number>} d Fourth rectangle vertex.
+ * @returns {boolean} True on a hit.
+ */
+export function collideSphereRectangle(collisionPoint, collisionTime, normal, spherePosition, sphereRadius,
+    sphereVelocity, a, b, c, d)
+{
+    const
+        pax = a[0] - spherePosition[0], pay = a[1] - spherePosition[1], paz = a[2] - spherePosition[2],
+        pcx = c[0] - spherePosition[0], pcy = c[1] - spherePosition[1], pcz = c[2] - spherePosition[2];
+
+    // m = pc x pa; v = sphereVelocity . m
+    const v =
+        sphereVelocity[0] * (pcy * paz - pcz * pay) +
+        sphereVelocity[1] * (pcz * pax - pcx * paz) +
+        sphereVelocity[2] * (pcx * pay - pcy * pax);
+
+    if (v <= 0.0)
+    {
+        return intersectSphereTriangle(collisionPoint, collisionTime, normal, spherePosition, sphereRadius,
+            sphereVelocity, a, b, c);
+    }
+    return intersectSphereTriangle(collisionPoint, collisionTime, normal, spherePosition, sphereRadius,
+        sphereVelocity, a, c, d);
+} // BoxShape.cpp:20
+
+// Scratch for the Destiny sweeps, made once. No function here calls itself, and each reads its scratch before it
+// calls another that writes the same slot.
+const
+    SPHERE_POSITION = new Float64Array(3),
+    TRIANGLE_NORMAL = new Float64Array(3),
+    TRIANGLE_PLANE = new Float64Array(4),
+    SEGMENT_P0 = new Float64Array(3),
+    SEGMENT_P1 = new Float64Array(3),
+    HIT_POINT = new Float64Array(3),
+    IMPACT_POINT = new Float64Array(3),
+    ROOTS = new Float64Array(2);
 
 /** std::numeric_limits<float>::min(), the smallest normal float. */
 const FLT_MIN = 1.1754943508222875e-38;
