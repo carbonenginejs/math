@@ -301,12 +301,9 @@ export function decodeFrame(u)
  */
 export function encodeFrame(T, B, N)
 {
-    encodeFrameInto(encoded, 0, T, B, N);
-    return [ encoded[0], encoded[1], encoded[2], encoded[3] ];
+    // an array of doubles from the start, which encodeFrameInto fills
+    return encodeFrameInto([ 0.5, 0.5, 0.5, 0.5 ], 0, T, B, N);
 }
-
-/** The four values encodeFrame returns, between encodeFrameInto and the array it builds. */
-const encoded = new Float64Array(4);
 
 /** encodeFrame's arithmetic, written to `out` at `offset` so that packFrames makes no array for each vertex. */
 function encodeFrameInto(out, offset, T, B, N)
@@ -336,6 +333,7 @@ function encodeFrameInto(out, offset, T, B, N)
     out[offset + 1] = encodeAngle(a1);
     out[offset + 2] = encodeAngle(a2);
     out[offset + 3] = encodeAngle(a3);
+    return out;
 }
 
 function encodeAngle(angle)
