@@ -763,6 +763,8 @@ export class Matrix
      * Carbon: TransformationMatrix (math/src/Matrix.cpp:66-143)
      * Transformation matrix with centers (Carbon's 6-pointer overload; any argument may be null):
      * T(-sc) * SR^-1 * S * SR * T(sc - rc) * R * T(rc + t)
+     * Adapted: the six products are worked out by `transformationInto`, which leaves out the terms that the
+     * translation, scaling and rotation matrices fix at zero or one. Tolerance: none for finite values; see there.
      * @param {matrix} out
      * @param {?Float32Array} scalingCenter - 3 floats or null
      * @param {?Float32Array} scalingRotation - quaternion or null
@@ -775,13 +777,13 @@ export class Matrix
     static fromTransformationCentered(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
     {
         const
-            mat4_0 = scratch.mat4_0,
+            vec3_0 = scratch.vec3_0,
+            vec3_1 = scratch.vec3_1,
+            vec3_2 = scratch.vec3_2,
+            vec3_3 = scratch.vec3_3,
             mat4_1 = scratch.mat4_1,
-            mat4_2 = scratch.mat4_2,
             mat4_3 = scratch.mat4_3,
-            mat4_4 = scratch.mat4_4,
-            mat4_5 = scratch.mat4_5,
-            mat4_6 = scratch.mat4_6;
+            mat4_5 = scratch.mat4_5;
 
         let pscx = 0, pscy = 0, pscz = 0;
         if (scalingCenter)
@@ -804,10 +806,9 @@ export class Matrix
             pty = translation[1];
             ptz = translation[2];
         }
-        Matrix.identity(mat4_0);
-        mat4_0[12] = -pscx;
-        mat4_0[13] = -pscy;
-        mat4_0[14] = -pscz;
+        vec3_0[0] = -pscx;
+        vec3_0[1] = -pscy;
+        vec3_0[2] = -pscz;
         if (!scalingRotation)
         {
             Matrix.identity(mat4_1);
@@ -820,11 +821,15 @@ export class Matrix
         }
         if (!scaling)
         {
-            Matrix.identity(mat4_2);
+            vec3_1[0] = 1;
+            vec3_1[1] = 1;
+            vec3_1[2] = 1;
         }
         else
         {
-            Matrix.fromScaling(mat4_2, scaling);
+            vec3_1[0] = scaling[0];
+            vec3_1[1] = scaling[1];
+            vec3_1[2] = scaling[2];
         }
         if (!rotation)
         {
@@ -834,25 +839,20 @@ export class Matrix
         {
             Matrix.fromQuat(mat4_5, rotation);
         }
-        Matrix.identity(mat4_4);
-        mat4_4[12] = pscx - prcx;
-        mat4_4[13] = pscy - prcy;
-        mat4_4[14] = pscz - prcz;
-        Matrix.identity(mat4_6);
-        mat4_6[12] = prcx + ptx;
-        mat4_6[13] = prcy + pty;
-        mat4_6[14] = prcz + ptz;
-        Matrix.multiply(out, mat4_0, mat4_1);
-        Matrix.multiply(out, out, mat4_2);
-        Matrix.multiply(out, out, mat4_3);
-        Matrix.multiply(out, out, mat4_4);
-        Matrix.multiply(out, out, mat4_5);
-        return Matrix.multiply(out, out, mat4_6);
+        vec3_2[0] = pscx - prcx;
+        vec3_2[1] = pscy - prcy;
+        vec3_2[2] = pscz - prcz;
+        vec3_3[0] = prcx + ptx;
+        vec3_3[1] = prcy + pty;
+        vec3_3[2] = prcz + ptz;
+        return transformationInto(out);
     } // Matrix.cpp:66
 
     /**
      * Carbon: Transformation2DMatrix (math/src/Matrix.cpp:147-222)
      * 2D transformation matrix (Carbon's Vector2 overload; vector arguments may be null, rotations are scalars)
+     * Adapted: the six products are worked out by `transformationInto`, which leaves out the terms that the
+     * translation, scaling and rotation matrices fix at zero or one. Tolerance: none for finite values; see there.
      * @param {matrix} out
      * @param {?Float32Array} scalingCenter - 2 floats or null
      * @param {number} scalingRotation
@@ -865,13 +865,13 @@ export class Matrix
     static fromTransformation2D(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
     {
         const
-            mat4_0 = scratch.mat4_0,
+            vec3_0 = scratch.vec3_0,
+            vec3_1 = scratch.vec3_1,
+            vec3_2 = scratch.vec3_2,
+            vec3_3 = scratch.vec3_3,
             mat4_1 = scratch.mat4_1,
-            mat4_2 = scratch.mat4_2,
             mat4_3 = scratch.mat4_3,
-            mat4_4 = scratch.mat4_4,
-            mat4_5 = scratch.mat4_5,
-            mat4_6 = scratch.mat4_6;
+            mat4_5 = scratch.mat4_5;
 
         let pscx = 0, pscy = 0;
         if (scalingCenter)
@@ -894,10 +894,9 @@ export class Matrix
             pty = translation[1];
         }
         const ptz = 0;
-        Matrix.identity(mat4_0);
-        mat4_0[12] = -pscx;
-        mat4_0[13] = -pscy;
-        mat4_0[14] = -pscz;
+        vec3_0[0] = -pscx;
+        vec3_0[1] = -pscy;
+        vec3_0[2] = -pscz;
         if (scalingRotation === 0)
         {
             Matrix.identity(mat4_1);
@@ -910,11 +909,15 @@ export class Matrix
         }
         if (!scaling)
         {
-            Matrix.identity(mat4_2);
+            vec3_1[0] = 1;
+            vec3_1[1] = 1;
+            vec3_1[2] = 1;
         }
         else
         {
-            Matrix.fromScalingValues(mat4_2, scaling[0], scaling[1], 1.0);
+            vec3_1[0] = scaling[0];
+            vec3_1[1] = scaling[1];
+            vec3_1[2] = 1.0;
         }
         if (rotation === 0)
         {
@@ -924,20 +927,13 @@ export class Matrix
         {
             Matrix.fromZRotation(mat4_5, rotation);
         }
-        Matrix.identity(mat4_4);
-        mat4_4[12] = pscx - prcx;
-        mat4_4[13] = pscy - prcy;
-        mat4_4[14] = pscz - prcz;
-        Matrix.identity(mat4_6);
-        mat4_6[12] = prcx + ptx;
-        mat4_6[13] = prcy + pty;
-        mat4_6[14] = prcz + ptz;
-        Matrix.multiply(out, mat4_0, mat4_1);
-        Matrix.multiply(out, out, mat4_2);
-        Matrix.multiply(out, out, mat4_3);
-        Matrix.multiply(out, out, mat4_4);
-        Matrix.multiply(out, out, mat4_5);
-        return Matrix.multiply(out, out, mat4_6);
+        vec3_2[0] = pscx - prcx;
+        vec3_2[1] = pscy - prcy;
+        vec3_2[2] = pscz - prcz;
+        vec3_3[0] = prcx + ptx;
+        vec3_3[1] = prcy + pty;
+        vec3_3[2] = prcz + ptz;
+        return transformationInto(out);
     } // Matrix.cpp:147
 
     /**
@@ -2657,6 +2653,73 @@ function inverseInto(out, m, copySingular)
 }
 
 /**
+ * Carbon: TransformationMatrix (math/src/Matrix.cpp:66-143), Transformation2DMatrix (math/src/Matrix.cpp:147-222)
+ * The product `m1 * m2 * m3 * m4 * m5 * m6 * m7` both end in, from scratch its two callers fill: `vec3_0` is m1's
+ * translation, `mat4_1` m2, `vec3_1` m3's scaling, `mat4_3` m4, `vec3_2` m5's translation, `mat4_5` m6 and
+ * `vec3_3` m7's translation. They are read from scratch and not passed, so that no caller hands a number over.
+ * Adapted: Carbon multiplies six times in full. Of the seven matrices three are translations, one is a scaling and
+ * two are rotations with no translation, so most terms of those products are a value times zero or one. This works
+ * out the others alone, in Carbon's order, each product rounded to float as Carbon's Matrix stores it. m2 is read
+ * in full: it is an inverse, and nothing fixes its last row and column.
+ * Tolerance: none for finite values. A term left out is a finite value times zero, which is a zero, or times one,
+ * which is the value, so every element is the float the six full products give. Two things differ. A zero can
+ * have the other sign, since Carbon's sums add zeros and -0 + 0 is +0; the last column's is kept as Carbon's. And
+ * where an element is infinite or NaN, Carbon's infinity times zero makes the whole row NaN and this does not.
+ * `test/matrix.test.mjs` compares the two over random finite arguments.
+ * @param {matrix} out Receiving matrix.
+ * @returns {matrix} out
+ */
+function transformationInto(out)
+{
+    const m2 = scratch.mat4_1, m4 = scratch.mat4_3, m6 = scratch.mat4_5;
+    const t1 = scratch.vec3_0, s3 = scratch.vec3_1, t5 = scratch.vec3_2, t7 = scratch.vec3_3;
+
+    // m1 * m2: m2 with its last row replaced. Each element of the row reads its own column alone.
+    const t1x = t1[0], t1y = t1[1], t1z = t1[2];
+    m2[12] = t1x * m2[0] + t1y * m2[4] + t1z * m2[8] + m2[12];
+    m2[13] = t1x * m2[1] + t1y * m2[5] + t1z * m2[9] + m2[13];
+    m2[14] = t1x * m2[2] + t1y * m2[6] + t1z * m2[10] + m2[14];
+    m2[15] = t1x * m2[3] + t1y * m2[7] + t1z * m2[11] + m2[15];
+
+    const sx = s3[0], sy = s3[1], sz = s3[2];
+    const a00 = m4[0], a01 = m4[1], a02 = m4[2];
+    const a10 = m4[4], a11 = m4[5], a12 = m4[6];
+    const a20 = m4[8], a21 = m4[9], a22 = m4[10];
+    const t5x = t5[0], t5y = t5[1], t5z = t5[2];
+    const b00 = m6[0], b01 = m6[1], b02 = m6[2];
+    const b10 = m6[4], b11 = m6[5], b12 = m6[6];
+    const b20 = m6[8], b21 = m6[9], b22 = m6[10];
+    const t7x = t7[0], t7y = t7[1], t7z = t7[2];
+
+    // The other five products, a row at a time. No product changes a row's last element, w. The inverse leaves -0
+    // there, and Carbon's products add zeros to it, which makes it +0: so does the zero added here.
+    for (let i = 0; i < 16; i += 4)
+    {
+        const w = m2[i + 3] + 0;
+        // * m3
+        let x = f32(m2[i] * sx), y = f32(m2[i + 1] * sy), z = f32(m2[i + 2] * sz);
+        // * m4
+        const x4 = f32(x * a00 + y * a10 + z * a20);
+        const y4 = f32(x * a01 + y * a11 + z * a21);
+        const z4 = f32(x * a02 + y * a12 + z * a22);
+        // * m5
+        x = f32(x4 + w * t5x);
+        y = f32(y4 + w * t5y);
+        z = f32(z4 + w * t5z);
+        // * m6
+        const x6 = f32(x * b00 + y * b10 + z * b20);
+        const y6 = f32(x * b01 + y * b11 + z * b21);
+        const z6 = f32(x * b02 + y * b12 + z * b22);
+        // * m7
+        out[i] = x6 + w * t7x;
+        out[i + 1] = y6 + w * t7y;
+        out[i + 2] = z6 + w * t7z;
+        out[i + 3] = w;
+    }
+    return out;
+}
+
+/**
  * Carbon: RotationMatrix (math/include/Matrix_inline.h:388-413)
  * The rotation about an axis by the angle in `axisAngle`: `fromAxisAngle`'s arithmetic. The angle is read from the
  * module slot and not passed, so that no caller has to put it on the heap to hand it over.
@@ -2708,11 +2771,8 @@ const scratch = {
     vec3_4: new Float32Array(3),
     mat4_0: Matrix.create(),
     mat4_1: Matrix.create(),
-    mat4_2: Matrix.create(),
     mat4_3: Matrix.create(),
-    mat4_4: Matrix.create(),
     mat4_5: Matrix.create(),
-    mat4_6: Matrix.create(),
     mat4_7: Matrix.create()
 };
 

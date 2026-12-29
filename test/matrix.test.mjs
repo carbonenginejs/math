@@ -981,4 +981,84 @@ describe("the float32 kernels' matrix functions", () =>
         assert.deepStrictEqual(middle, Float32Array.of(-1.8125, 0.875, 6));
         assert.deepStrictEqual(vector3Float32.hermite(new Float32Array(3), v1, t1, v2, t2, 0.5), middle);
     });
+
+    test("fromTransformationCentered and fromTransformation2D give the six full products for finite arguments", () =>
+    {
+        // Carbon's own steps (Matrix.cpp:66-222): seven matrices, six full products, each stored as float.
+        const product = (m1, m2, m3, m4, m5, m6, m7) =>
+        {
+            const out = new Float32Array(16);
+            Matrix.multiply(out, m1, m2);
+            Matrix.multiply(out, out, m3);
+            Matrix.multiply(out, out, m4);
+            Matrix.multiply(out, out, m5);
+            Matrix.multiply(out, out, m6);
+            return Matrix.multiply(out, out, m7);
+        };
+        const m = () => Matrix.identity(new Float32Array(16));
+        const translation = (x, y, z) => Matrix.fromTranslationValues(m(), x, y, z);
+        const centered = (sc, sr, s, rc, r, t) =>
+        {
+            const psc = sc || [ 0, 0, 0 ], prc = rc || [ 0, 0, 0 ], pt = t || [ 0, 0, 0 ];
+            const m4 = sr ? Matrix.fromQuat(m(), sr) : m();
+            return product(
+                translation(-psc[0], -psc[1], -psc[2]),
+                sr ? Matrix.invert(m(), m4) : m(),
+                s ? Matrix.fromScaling(m(), s) : m(),
+                m4,
+                translation(psc[0] - prc[0], psc[1] - prc[1], psc[2] - prc[2]),
+                r ? Matrix.fromQuat(m(), r) : m(),
+                translation(prc[0] + pt[0], prc[1] + pt[1], prc[2] + pt[2]));
+        };
+        const flat = (sc, sr, s, rc, r, t) =>
+        {
+            const psc = sc || [ 0, 0 ], prc = rc || [ 0, 0 ], pt = t || [ 0, 0 ];
+            const m4 = sr === 0 ? m() : Matrix.fromZRotation(m(), sr);
+            return product(
+                translation(-psc[0], -psc[1], -0),
+                sr === 0 ? m() : Matrix.invert(m(), m4),
+                s ? Matrix.fromScalingValues(m(), s[0], s[1], 1) : m(),
+                m4,
+                translation(psc[0] - prc[0], psc[1] - prc[1], 0),
+                r === 0 ? m() : Matrix.fromZRotation(m(), r),
+                translation(prc[0] + pt[0], prc[1] + pt[1], 0));
+        };
+        // Equal as numbers: the same float, or two zeros of either sign. A NaN fails.
+        const same = (actual, expected, label) =>
+        {
+            for (let i = 0; i < 16; i++)
+            {
+                if (actual[i] !== expected[i]) assert.fail(`${label} [${i}]: ${actual[i]}, the products give ${expected[i]}`);
+            }
+        };
+
+        let state = 12345;
+        const random = () => (state = Math.imul(state, 1103515245) + 12345 >>> 0) / 2 ** 32 * 2 - 1;
+        const vector = (n, size) => Float32Array.from({ length: n }, () => random() * size);
+        let compared = 0;
+        for (let round = 0; round < 4000; round++)
+        {
+            // Sizes from 1e-3 to 1e3; quaternions of any length, unit ones among them; every argument null in turn.
+            const size = 10 ** (random() * 3);
+            const quaternion = () =>
+            {
+                const q = vector(4, 1);
+                return round % 3 === 0 ? q : Quaternion.normalize(q, q);
+            };
+            const sc = round % 5 === 1 ? null : vector(3, size), rc = round % 7 === 2 ? null : vector(3, size);
+            const t = round % 11 === 3 ? null : vector(3, size), s = round % 4 === 1 ? null : vector(3, 4);
+            const sr = round % 2 === 1 ? null : quaternion(), r = round % 13 === 5 ? null : quaternion();
+            same(Matrix.fromTransformationCentered(new Float32Array(16).fill(9), sc, sr, s, rc, r, t), centered(sc, sr, s, rc, r, t), `centered ${round}`);
+
+            const srAngle = round % 2 === 1 ? 0 : random() * 7, rAngle = round % 13 === 5 ? 0 : random() * 7;
+            same(Matrix.fromTransformation2D(new Float32Array(16).fill(9), sc, srAngle, s, rc, rAngle, t), flat(sc, srAngle, s, rc, rAngle, t), `2D ${round}`);
+            compared += 2;
+        }
+        assert.strictEqual(compared, 8000);
+
+        // The result may be one of the arguments' storage: every argument is read before out is written.
+        const out = new Float32Array(16).fill(0.5);
+        const expected = centered(out.subarray(0, 3), out.subarray(4, 8), out.subarray(8, 11), out.subarray(1, 4), out.subarray(12, 16), out.subarray(5, 8));
+        same(Matrix.fromTransformationCentered(out, out.subarray(0, 3), out.subarray(4, 8), out.subarray(8, 11), out.subarray(1, 4), out.subarray(12, 16), out.subarray(5, 8)), expected, "aliased");
+    });
 });
