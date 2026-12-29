@@ -429,11 +429,24 @@ export class Matrix
      */
     static fromScalingValues(out, sx, sy, sz)
     {
-        return Matrix.set(out,
-            sx, 0, 0, 0,
-            0, sy, 0, 0,
-            0, 0, sz, 0,
-            0, 0, 0, 1);
+        // Written element by element, as fromScaling is.
+        out[0] = sx;
+        out[1] = 0;
+        out[2] = 0;
+        out[3] = 0;
+        out[4] = 0;
+        out[5] = sy;
+        out[6] = 0;
+        out[7] = 0;
+        out[8] = 0;
+        out[9] = 0;
+        out[10] = sz;
+        out[11] = 0;
+        out[12] = 0;
+        out[13] = 0;
+        out[14] = 0;
+        out[15] = 1;
+        return out;
     } // Matrix_inline.h:345
 
     /**
@@ -1911,11 +1924,25 @@ export class Matrix
      */
     static fromMatrix3(out, m)
     {
-        return Matrix.set(out,
-            m[0], m[1], m[2], 0,
-            m[3], m[4], m[5], 0,
-            m[6], m[7], m[8], 0,
-            0, 0, 0, 1);
+        // Written element by element, as fromScaling is. Every element of m is read before out is written.
+        const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7], m8 = m[8];
+        out[0] = m0;
+        out[1] = m1;
+        out[2] = m2;
+        out[3] = 0;
+        out[4] = m3;
+        out[5] = m4;
+        out[6] = m5;
+        out[7] = 0;
+        out[8] = m6;
+        out[9] = m7;
+        out[10] = m8;
+        out[11] = 0;
+        out[12] = 0;
+        out[13] = 0;
+        out[14] = 0;
+        out[15] = 1;
+        return out;
     }
 
     /**
