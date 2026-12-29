@@ -9,7 +9,7 @@
 
 import { binOf } from "./pool.js";
 import { Vector3 } from "./Vector3.js";
-import { GAMMA_DECODE, GAMMA_ENCODE, lcgRandom01 } from "./scalar.js";
+import { gammaToLinear, lcgRandom01, linearToGamma } from "./scalar.js";
 
 /** The pool's bin of four floats: `alloc` pops it and `unalloc` pushes it. */
 const bin = binOf(Float32Array, 4);
@@ -565,6 +565,8 @@ export class Vector4
     /**
      * Carbon: TriLinearToGamma( const Vector4& value ) (TriUtil.h:101-107)
      * Converts x, y and z; w is copied unchanged.
+     * Adapted: each component goes through scalar's `linearToGamma`, which rounds it to a float as Carbon's float
+     * argument does and reads the power from a table. For float components the result is the one Math.pow gave.
      * @param {Float32Array} out - may alias value
      * @param {Float32Array} value
      * @returns {Float32Array} out
@@ -572,9 +574,9 @@ export class Vector4
     static linearToGamma(out, value)
     {
         const w = value[3];
-        out[0] = Math.pow(value[0], GAMMA_ENCODE);
-        out[1] = Math.pow(value[1], GAMMA_ENCODE);
-        out[2] = Math.pow(value[2], GAMMA_ENCODE);
+        out[0] = linearToGamma(value[0]);
+        out[1] = linearToGamma(value[1]);
+        out[2] = linearToGamma(value[2]);
         out[3] = w;
         return out;
     } // TriUtil.h:101
@@ -582,6 +584,8 @@ export class Vector4
     /**
      * Carbon: TriGammaToLinear( const Vector4& value ) (TriUtil.h:179-184)
      * Converts x, y and z; w is copied unchanged.
+     * Adapted: each component goes through scalar's `gammaToLinear`, which rounds it to a float as Carbon's float
+     * argument does and reads the power from a table. For float components the result is the one Math.pow gave.
      * @param {Float32Array} out - may alias value
      * @param {Float32Array} value
      * @returns {Float32Array} out
@@ -589,9 +593,9 @@ export class Vector4
     static gammaToLinear(out, value)
     {
         const w = value[3];
-        out[0] = Math.pow(value[0], GAMMA_DECODE);
-        out[1] = Math.pow(value[1], GAMMA_DECODE);
-        out[2] = Math.pow(value[2], GAMMA_DECODE);
+        out[0] = gammaToLinear(value[0]);
+        out[1] = gammaToLinear(value[1]);
+        out[2] = gammaToLinear(value[2]);
         out[3] = w;
         return out;
     } // TriUtil.h:179

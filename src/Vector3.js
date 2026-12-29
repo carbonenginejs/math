@@ -11,7 +11,6 @@
 import * as scalar from "./scalar.js";
 import { binOf } from "./pool.js";
 import { vector3LengthEst, vector3Rotate } from "./directXMath.js";
-import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
 
 /** The pool's bin of three floats: `alloc` pops it and `unalloc` pushes it. */
 const bin = binOf(Float32Array, 3);
@@ -1259,29 +1258,33 @@ export class Vector3
 
     /**
      * Carbon: TriLinearToGamma( const Vector3& value ) (TriUtil.h:86-89)
+     * Adapted: each component goes through scalar's `linearToGamma`, which rounds it to a float as Carbon's float
+     * argument does and reads the power from a table. For float components the result is the one Math.pow gave.
      * @param {Float32Array} out - may alias value
      * @param {Float32Array} value
      * @returns {Float32Array} out
      */
     static linearToGamma(out, value)
     {
-        out[0] = Math.pow(value[0], GAMMA_ENCODE);
-        out[1] = Math.pow(value[1], GAMMA_ENCODE);
-        out[2] = Math.pow(value[2], GAMMA_ENCODE);
+        out[0] = scalar.linearToGamma(value[0]);
+        out[1] = scalar.linearToGamma(value[1]);
+        out[2] = scalar.linearToGamma(value[2]);
         return out;
     } // TriUtil.h:86
 
     /**
      * Carbon: TriGammaToLinear( const Vector3& value ) (TriUtil.h:164-167)
+     * Adapted: each component goes through scalar's `gammaToLinear`, which rounds it to a float as Carbon's float
+     * argument does and reads the power from a table. For float components the result is the one Math.pow gave.
      * @param {Float32Array} out - may alias value
      * @param {Float32Array} value
      * @returns {Float32Array} out
      */
     static gammaToLinear(out, value)
     {
-        out[0] = Math.pow(value[0], GAMMA_DECODE);
-        out[1] = Math.pow(value[1], GAMMA_DECODE);
-        out[2] = Math.pow(value[2], GAMMA_DECODE);
+        out[0] = scalar.gammaToLinear(value[0]);
+        out[1] = scalar.gammaToLinear(value[1]);
+        out[2] = scalar.gammaToLinear(value[2]);
         return out;
     } // TriUtil.h:164
 }

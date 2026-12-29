@@ -9,7 +9,7 @@
 
 import { binOf } from "./pool.js";
 import { degreesToRadians, lcgRandom01, radiansToDegrees } from "./scalar.js";
-import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
+import { gammaToLinear, linearToGamma } from "./scalar.js";
 
 /** The pool's bin of two floats: `alloc` pops it and `unalloc` pushes it. */
 const bin = binOf(Float32Array, 2);
@@ -581,27 +581,31 @@ export class Vector2
 
     /**
      * Carbon: TriLinearToGamma( const Vector2& value ) (TriUtil.h:72-75)
+     * Adapted: each component goes through scalar's `linearToGamma`, which rounds it to a float as Carbon's float
+     * argument does and reads the power from a table. For float components the result is the one Math.pow gave.
      * @param {Float32Array} out - may alias value
      * @param {Float32Array} value
      * @returns {Float32Array} out
      */
     static linearToGamma(out, value)
     {
-        out[0] = Math.pow(value[0], GAMMA_ENCODE);
-        out[1] = Math.pow(value[1], GAMMA_ENCODE);
+        out[0] = linearToGamma(value[0]);
+        out[1] = linearToGamma(value[1]);
         return out;
     } // TriUtil.h:72
 
     /**
      * Carbon: TriGammaToLinear( const Vector2& value ) (TriUtil.h:150-153)
+     * Adapted: each component goes through scalar's `gammaToLinear`, which rounds it to a float as Carbon's float
+     * argument does and reads the power from a table. For float components the result is the one Math.pow gave.
      * @param {Float32Array} out - may alias value
      * @param {Float32Array} value
      * @returns {Float32Array} out
      */
     static gammaToLinear(out, value)
     {
-        out[0] = Math.pow(value[0], GAMMA_DECODE);
-        out[1] = Math.pow(value[1], GAMMA_DECODE);
+        out[0] = gammaToLinear(value[0]);
+        out[1] = gammaToLinear(value[1]);
         return out;
     } // TriUtil.h:150
 }

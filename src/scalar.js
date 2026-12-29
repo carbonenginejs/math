@@ -443,32 +443,116 @@ export function uniformRealFloat(engine, min, max)
     return f32(f32(canonical * f32(f32(max) - lower)) + lower);
 }
 
+/**
+ * The view `dwordToFloat`, `floatToDword` and `powFloat` reinterpret through: one uint32 and the float over the
+ * same bytes.
+ */
+const DWORD_BITS = new Uint32Array(1), DWORD_FLOAT = new Float32Array(DWORD_BITS.buffer);
+
+// `powFloat` accepts its table's value when the value times POW_LOW and times POW_HIGH round to the same float. The
+// table's largest relative error against Math.pow is 9.5e-12, over every significand and the four exponents used
+// here; the margin is twice that.
+const POW_LOW = 1 - 2e-11, POW_HIGH = 1 + 2e-11;
+
+/**
+ * The table `powFloat` reads for one exponent: 769 doubles, filled once at load. Elements 0 to 255 hold
+ * 2^(e - 127) raised to the exponent, by a float's biased exponent e. Elements 256 to 767 hold, for each of the 128
+ * equal parts of [1, 2), the four coefficients of the cubic that matches the power and its slope at the part's two
+ * ends (cubic Hermite), in t, the place in the part from 0 to 1. Element 768 is the exponent.
+ * @param {number} exponent The power's exponent, a float.
+ * @returns {Float64Array} The table.
+ */
+function createPowTable(exponent)
+{
+    const table = new Float64Array(769); // alloc: module table, made once at load
+    for (let e = 1; e < 255; e++)
+    {
+        table[e] = Math.pow(2 ** (e - 127), exponent);
+    }
+    for (let i = 0; i < 128; i++)
+    {
+        const m0 = 1 + i / 128, m1 = 1 + (i + 1) / 128;
+        const f0 = Math.pow(m0, exponent), f1 = Math.pow(m1, exponent);
+        const d0 = exponent * f0 / m0 / 128, d1 = exponent * f1 / m1 / 128;
+        const o = 256 + i * 4;
+        table[o] = f0;
+        table[o + 1] = d0;
+        table[o + 2] = 3 * (f1 - f0) - 2 * d0 - d1;
+        table[o + 3] = 2 * (f0 - f1) + d0 + d1;
+    }
+    table[768] = exponent;
+    return table;
+}
+
+/**
+ * Ours: replaces the float x in `DWORD_FLOAT[0]` with `Math.fround(Math.pow(x, exponent))`, the same float for
+ * every x, without the call to Math.pow for all but about one x in two thousand. The float is read from the module
+ * slot and the power left there, not passed and returned: a double that crosses a call that is not inlined is put
+ * on the heap, 16 bytes a call.
+ *
+ * A positive normal x is 2^(e - 127) times a significand in [1, 2): the table gives the first factor's power and a
+ * cubic for the second's, and their product is the power to a relative 9.5e-12. That is not yet the float Math.pow
+ * rounds to when it lies that near the midpoint of two floats, so the product is rounded twice, lowered and raised
+ * by 2e-11: where the two floats agree, Math.pow's result lies between them and rounds the same; where they differ,
+ * and for zero, a subnormal, a negative, an infinity and NaN, Math.pow is called as before.
+ * @param {Float64Array} table `createPowTable( exponent )`.
+ * @returns {void}
+ */
+function powFloat(table)
+{
+    const bits = DWORD_BITS[0];
+    if (bits - 0x00800000 >>> 0 < 0x7f000000)
+    {
+        const i = 256 + (bits >>> 14 & 0x1fc);
+        const t = (bits & 0xffff) * 2 ** -16;
+        const power = table[bits >>> 23] * (table[i] + t * (table[i + 1] + t * (table[i + 2] + t * table[i + 3])));
+        const low = f32(power * POW_LOW);
+        if (low === f32(power * POW_HIGH))
+        {
+            DWORD_FLOAT[0] = low;
+            return;
+        }
+    }
+    DWORD_FLOAT[0] = Math.pow(DWORD_FLOAT[0], table[768]);
+}
+
 export const GAMMA_ENCODE = f32(0.454545);
 
 export const GAMMA_DECODE = f32(2.2);
 
+const GAMMA_ENCODE_TABLE = createPowTable(GAMMA_ENCODE), GAMMA_DECODE_TABLE = createPowTable(GAMMA_DECODE);
+
+const SRGB_DECODE_TABLE = createPowTable(f32(2.4)), SRGB_ENCODE_TABLE = createPowTable(f32(1 / f32(2.4)));
+
 /**
  * Carbon: TriLinearToGamma( float value ) (TriUtil.h:58-61)
+ * Adapted: the power is read from a table, `powFloat`. Tolerance: none. The result is the float
+ * `Math.fround(Math.pow(value, 0.454545f))` gives for every one of the 2^32 float inputs, negative, above 1,
+ * infinite and NaN included; `scripts/perf/verify-colour-curves.mjs` compares them all.
  * @param {number} value - linear
  * @returns {number} pow(value, 0.454545f), gamma 2.2
  */
 export function linearToGamma(value)
 {
-    return f32(Math.pow(f32(value), GAMMA_ENCODE));
+    DWORD_FLOAT[0] = value;
+    powFloat(GAMMA_ENCODE_TABLE);
+    return DWORD_FLOAT[0];
 } // TriUtil.h:58
 
 /**
  * Carbon: TriGammaToLinear( float value ) (TriUtil.h:136-139)
+ * Adapted: the power is read from a table, `powFloat`. Tolerance: none. The result is the float
+ * `Math.fround(Math.pow(value, 2.2f))` gives for every one of the 2^32 float inputs, negative, above 1, infinite
+ * and NaN included; `scripts/perf/verify-colour-curves.mjs` compares them all.
  * @param {number} value - gamma 2.2
  * @returns {number} pow(value, 2.2f), linear
  */
 export function gammaToLinear(value)
 {
-    return f32(Math.pow(f32(value), GAMMA_DECODE));
+    DWORD_FLOAT[0] = value;
+    powFloat(GAMMA_DECODE_TABLE);
+    return DWORD_FLOAT[0];
 } // TriUtil.h:136
-
-/** The view `dwordToFloat` and `floatToDword` reinterpret through: one uint32 and the float over the same bytes. */
-const DWORD_BITS = new Uint32Array(1), DWORD_FLOAT = new Float32Array(DWORD_BITS.buffer);
 
 /**
  * Ours: the float whose bits an unsigned 32-bit integer holds, as Carbon keeps float render states and annotation
@@ -766,6 +850,9 @@ export function equals(a, b, epsilon = FLOAT_PRECISION_ERROR)
  * Carbon: Tr2CurveColorMixer::InvertLinearValue (trinity/trinity/Curves/Tr2CurveColorMixer.cpp:81-89)
  * One sRGB-encoded channel to linear, by the piecewise sRGB curve. Carbon names and comments it "linear to srgb";
  * its arithmetic is the decode. Carbon's general conversion is the 2.2 power curve, `gammaToLinear`.
+ * Adapted: the power is read from a table, `powFloat`. Tolerance: none. The result is the float the same steps
+ * give with `Math.pow` for every one of the 2^32 float inputs; `scripts/perf/verify-colour-curves.mjs` compares
+ * them all.
  * @param {number} x - sRGB
  * @returns {number} linear, a float
  */
@@ -776,11 +863,15 @@ export function linearFromSRGB(x)
     {
         return f32(x / f32(12.92));
     }
-    return f32(Math.pow(f32(f32(x + f32(0.055)) / f32(1.055)), f32(2.4)));
+    DWORD_FLOAT[0] = f32(x + f32(0.055)) / f32(1.055);
+    powFloat(SRGB_DECODE_TABLE);
+    return DWORD_FLOAT[0];
 } // Tr2CurveColorMixer.cpp:81
 
 /**
- * Ours: one linear channel to sRGB-encoded, the inverse of `linearFromSRGB` in the same float steps.
+ * Ours: one linear channel to sRGB-encoded, the inverse of `linearFromSRGB` in the same float steps. The power is
+ * read from a table, `powFloat`. Tolerance: none. The result is the float the same steps give with `Math.pow` for
+ * every one of the 2^32 float inputs; `scripts/perf/verify-colour-curves.mjs` compares them all.
  * @meta.cjs
  * @param {number} x - linear
  * @returns {number} sRGB, a float
@@ -792,5 +883,7 @@ export function srgbFromLinear(x)
     {
         return f32(x * f32(12.92));
     }
-    return f32(f32(f32(1.055) * f32(Math.pow(x, f32(1 / f32(2.4))))) - f32(0.055));
+    DWORD_FLOAT[0] = x;
+    powFloat(SRGB_ENCODE_TABLE);
+    return f32(f32(f32(1.055) * DWORD_FLOAT[0]) - f32(0.055));
 }
