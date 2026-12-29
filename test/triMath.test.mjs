@@ -429,3 +429,50 @@ describe("TriPerlinNoise", () =>
         assert.strictEqual(TriPerlinNoise.perlinNoise1D(1.37, 2, 3, 4), noise.FractalSum(1.37, 4, 1 / 2, 3));
     });
 });
+
+test("removeScaling normalizes each basis row as Vector3.normalize does, and leaves the rest", () =>
+{
+    const m = Matrix.set(new Float32Array(16), 0.3, 2, -1, 0.1, 0, 0, 0, 0.5, 3e30, -1e30, 2e30, 0.2, 5, -6, 7, 1.1);
+    const expected = new Float32Array(m);
+    for (const row of [ 0, 4, 8 ])
+    {
+        expected.set(Vector3.normalize(new Float32Array(3), m.subarray(row, row + 3)), row);
+    }
+    assert.deepStrictEqual(Matrix.removeScaling(new Float32Array(16), m), expected);
+    assert.deepStrictEqual(Array.from(expected.subarray(4, 7)), [ 0, 0, 0 ], "a zero row stays zero");
+
+    // out may be the input
+    assert.strictEqual(Matrix.removeScaling(m, m), m);
+    assert.deepStrictEqual(m, expected);
+});
+
+test("Matrix.arcFromForward works from the float32 normal, as Carbon's Vector3 holds it", () =>
+{
+    const v = Float32Array.of(0.3, -0.2, 0.9);
+    const n = Vector3.normalize(new Float32Array(3), v);
+    const x = n[0], y = n[1], z = n[2];
+    const h = Math.fround((1.0 + z) / Math.fround(x * x + y * y));
+    const expected = Matrix.set(new Float32Array(16),
+        h * y * y - z, -h * x * y, x, 0,
+        Math.fround(-h * x * y), h * x * x - z, y, 0,
+        -x, -y, -z, 0,
+        0, 0, 0, 1);
+    assert.deepStrictEqual(Matrix.arcFromForward(new Float32Array(16), v), expected);
+});
+
+test("Matrix.changeBase holds the cross product as a float32 Vector3", () =>
+{
+    const fwd = Float32Array.of(0.3, -0.2, 0.9), up = Float32Array.of(0.1, 0.7, -0.4);
+    const cross = Vector3.cross(new Float32Array(3), up, fwd);
+    const out = Matrix.changeBase(new Float64Array(16), fwd, up);
+    assert.deepStrictEqual(Array.from(out), [ cross[0], cross[1], cross[2], 0, up[0], up[1], up[2], 0, fwd[0], fwd[1], fwd[2], 0, 0, 0, 0, 1 ]);
+});
+
+test("Matrix4d.copy copies sixteen doubles and returns the result", () =>
+{
+    const mat = new Float64Array(16);
+    for (let i = 0; i < 16; i++) mat[i] = 1 / (i + 3);
+    const result = new Float64Array(17).fill(9);
+    assert.strictEqual(Matrix4d.copy(result, mat), result);
+    assert.deepStrictEqual(Array.from(result), [ ...mat, 9 ]);
+});

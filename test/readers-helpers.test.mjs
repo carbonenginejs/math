@@ -61,3 +61,25 @@ test("decomposeSigned rebuilds a zero axis from the others, and reports no rotat
     Matrix.decomposeSigned(scaling, q, translation, zero);
     assert.deepEqual([ ...q ], [ 0, 0, 0, 1 ]);
 });
+
+test("decomposeSigned builds a rotation around the one axis a matrix has left", () =>
+{
+    const axis = Vector3.normalize(Vector3.create(), Vector3.fromValues(0.3, -0.2, 0.9));
+    for (const row of [ 0, 4, 8 ])
+    {
+        const m = new Float32Array(16);
+        m[row] = axis[0] * 2;
+        m[row + 1] = axis[1] * 2;
+        m[row + 2] = axis[2] * 2;
+        m[15] = 1;
+        const scaling = Vector3.create(), q = Quaternion.create(), translation = Vector3.create();
+        Matrix.decomposeSigned(scaling, q, translation, m);
+        for (const other of [ 0, 4, 8 ]) assert.ok(Math.abs(scaling[other / 4] - (other === row ? 2 : 0)) < 1e-6, `scale ${other / 4}`);
+        assert.ok(Math.abs(Math.hypot(...q) - 1) < 1e-6, "a unit rotation");
+
+        // the rotation's own row is the axis, and its rows are perpendicular unit vectors
+        const basis = Matrix.fromQuat(Matrix.create(), q);
+        for (let i = 0; i < 3; i++) assert.ok(Math.abs(basis[row + i] - axis[i]) < 1e-6, `row ${row / 4}, ${i}: ${basis[row + i]} against ${axis[i]}`);
+        assert.ok(Math.abs(Matrix.determinant(basis) - 1) < 1e-6, "not mirrored");
+    }
+});

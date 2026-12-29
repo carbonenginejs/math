@@ -1120,7 +1120,7 @@ export class Matrix
      */
     static invert(out, m)
     {
-        return inverseInto(out, m);
+        return inverseInto(out, m, true);
     } // Matrix.cpp:7
 
     /**
@@ -1135,13 +1135,8 @@ export class Matrix
      */
     static invertDeterminant(out, m)
     {
-        const det = Matrix.determinant(m);
-        if (det === 0)
-        {
-            return det;
-        }
-        inverseInto(out, m, det);
-        return det;
+        inverseInto(out, m, false);
+        return inverseDeterminant[0];
     } // Matrix.cpp:49
 
     /**
@@ -1334,18 +1329,29 @@ export class Matrix
      */
     static transformCoords(outArray, outOffset, outStride, inArray, inOffset, inStride, count, m)
     {
-        const vec3_0 = scratch.vec3_0;
+        // TransformCoord (Matrix_inline.h:560-577) per point, written out. Each point is read before it is written,
+        // and m is read again for each point, as Carbon reads it: outArray may hold m.
         for (let i = 0; i < count; ++i)
         {
             const src = inOffset + i * inStride;
             const dst = outOffset + i * outStride;
-            vec3_0[0] = inArray[src];
-            vec3_0[1] = inArray[src + 1];
-            vec3_0[2] = inArray[src + 2];
-            Matrix.transformCoord(vec3_0, vec3_0, m);
-            outArray[dst] = vec3_0[0];
-            outArray[dst + 1] = vec3_0[1];
-            outArray[dst + 2] = vec3_0[2];
+            const x = inArray[src], y = inArray[src + 1], z = inArray[src + 2];
+            const norm = m[3] * x + m[7] * y + m[11] * z + m[15];
+            if (norm !== 0)
+            {
+                const result0 = (x * m[0] + y * m[4] + z * m[8] + m[12]) / norm;
+                const result1 = (x * m[1] + y * m[5] + z * m[9] + m[13]) / norm;
+                const result2 = (x * m[2] + y * m[6] + z * m[10] + m[14]) / norm;
+                outArray[dst] = result0;
+                outArray[dst + 1] = result1;
+                outArray[dst + 2] = result2;
+            }
+            else
+            {
+                outArray[dst] = 0.0;
+                outArray[dst + 1] = 0.0;
+                outArray[dst + 2] = 0.0;
+            }
         }
         return outArray;
     } // Matrix_inline.h:620 (also :631, :640, :650)
@@ -1430,8 +1436,7 @@ export class Matrix
             return m;
         }
 
-        const normalized = Matrix.alloc();
-        Matrix.copy(normalized, m);
+        const normalized = Matrix.copy(scratch.mat4_0, m);
         if (scaleX !== 0)
         {
             normalized[0] /= scaleX;
@@ -1472,30 +1477,28 @@ export class Matrix
         else if (nonZeroScaleCount === 1)
         {
             // One axis left: the other two are made perpendicular to it from a helper axis, as gl-matrix normalizes.
-            const
-                x = normalized.subarray(0, 3),
-                y = normalized.subarray(4, 7),
-                z = normalized.subarray(8, 11);
-
+            // The rows x, y and z of normalized start at 0, 4 and 8.
             if (scaleX !== 0)
             {
-                Matrix._normalizeAxis(Vector3.cross(z, x, Math.abs(x[1]) < 0.9 ? Matrix._axisY : Matrix._axisZ));
-                Vector3.cross(y, z, x);
+                v3CrossAt(normalized, 8, normalized, 0, Math.abs(normalized[1]) < 0.9 ? Matrix._axisY : Matrix._axisZ, 0);
+                normalizeAxisAt(normalized, 8);
+                v3CrossAt(normalized, 4, normalized, 8, normalized, 0);
             }
             else if (scaleY !== 0)
             {
-                Matrix._normalizeAxis(Vector3.cross(x, y, Math.abs(y[2]) < 0.9 ? Matrix._axisZ : Matrix._axisX));
-                Vector3.cross(z, x, y);
+                v3CrossAt(normalized, 0, normalized, 4, Math.abs(normalized[6]) < 0.9 ? Matrix._axisZ : Matrix._axisX, 0);
+                normalizeAxisAt(normalized, 0);
+                v3CrossAt(normalized, 8, normalized, 0, normalized, 4);
             }
             else
             {
-                Matrix._normalizeAxis(Vector3.cross(x, Math.abs(z[1]) < 0.9 ? Matrix._axisY : Matrix._axisX, z));
-                Vector3.cross(y, z, x);
+                v3CrossAt(normalized, 0, Math.abs(normalized[9]) < 0.9 ? Matrix._axisY : Matrix._axisX, 0, normalized, 8);
+                normalizeAxisAt(normalized, 0);
+                v3CrossAt(normalized, 4, normalized, 8, normalized, 0);
             }
         }
 
         Quaternion.fromMatrix(rotation, normalized);
-        Matrix.unalloc(normalized);
         return m;
     }
 
@@ -1507,11 +1510,7 @@ export class Matrix
     /** Normalizes an axis in place as gl-matrix does: by the reciprocal square root, a zero axis staying zero. */
     static _normalizeAxis(a)
     {
-        let inverse = a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
-        if (inverse > 0) inverse = 1 / Math.sqrt(inverse);
-        a[0] *= inverse;
-        a[1] *= inverse;
-        a[2] *= inverse;
+        normalizeAxisAt(a, 0);
         return a;
     }
 
@@ -1691,7 +1690,8 @@ export class Matrix
      */
     static arcFromForward(out, v)
     {
-        const vec3_0 = scratch.vec3_0;
+        // Float32: Carbon's norm is a Vector3
+        const vec3_0 = triMathScratch.vec3_0;
         Vector3.normalize(vec3_0, v);
         const x = vec3_0[0], y = vec3_0[1], z = vec3_0[2];
         Matrix.identity(out);
@@ -1795,7 +1795,8 @@ export class Matrix
      */
     static changeBase(out, fwd, up)
     {
-        const vec3_0 = scratch.vec3_0;
+        // Float32: Carbon's cross is a Vector3
+        const vec3_0 = triMathScratch.vec3_0;
         Vector3.cross(vec3_0, up, fwd);
         out[0] = vec3_0[0];
         out[1] = vec3_0[1];
@@ -1832,9 +1833,9 @@ export class Matrix
         {
             Matrix.copy(out, input);
         }
-        Vector3.normalize(Matrix.viewX(out), Matrix.viewX(out));
-        Vector3.normalize(Matrix.viewY(out), Matrix.viewY(out));
-        Vector3.normalize(Matrix.viewZ(out), Matrix.viewZ(out));
+        normalizeRow(out, 0);
+        normalizeRow(out, 4);
+        normalizeRow(out, 8);
         return out;
     } // TriMath.cpp:683
 
@@ -2470,13 +2471,74 @@ function v3Normalize(out3, x, y, z)
     const max = Math.max(Math.max(Math.abs(x), Math.abs(y)), Math.abs(z));
     const d = max ? max : 1;
     const mx = x / d, my = y / d, mz = z / d;
-    let length = v3Length(mx, my, mz);
+    // Length, written out: a double handed back by a call that is not inlined is put on the heap
+    let length = Math.sqrt(mx * mx + my * my + mz * mz);
     if (length) length = 1 / length;
     out3[0] = mx * length;
     out3[1] = my * length;
     out3[2] = mz * length;
     return out3;
 } // Vector3_inline.h:181
+
+/**
+ * Normalizes one basis row of a matrix in place, in the float steps of `Vector3.normalize`: Carbon's
+ * `out->GetX() = Normalize( out->GetX() )` without a view of the row.
+ * @param {matrix} m The matrix.
+ * @param {number} o The row's first index: 0, 4 or 8.
+ * @returns {void}
+ */
+function normalizeRow(m, o)
+{
+    const x = m[o], y = m[o + 1], z = m[o + 2];
+    // Prevent overflow to +inf for large vectors (due to the required squaring)
+    const max = Math.max(Math.max(Math.abs(x), Math.abs(y)), Math.abs(z));
+    const fDiv = f32(1 / (max ? max : 1));
+    const mx = f32(x * fDiv), my = f32(y * fDiv), mz = f32(z * fDiv);
+    let length = f32(Math.sqrt(mx * mx + my * my + mz * mz));
+    if (length)
+    {
+        length = f32(1 / length);
+    }
+    m[o] = mx * length;
+    m[o + 1] = my * length;
+    m[o + 2] = mz * length;
+} // Vector3_inline.h:181
+
+/**
+ * Cross product of three floats of a at ao and three of b at bo, into three floats of out at o, as
+ * `Vector3.cross` works it out. Both inputs are read before out is written.
+ * @param {Float32Array} out
+ * @param {number} o
+ * @param {Float32Array} a
+ * @param {number} ao
+ * @param {Float32Array} b
+ * @param {number} bo
+ * @returns {void}
+ */
+function v3CrossAt(out, o, a, ao, b, bo)
+{
+    const ax = a[ao], ay = a[ao + 1], az = a[ao + 2];
+    const bx = b[bo], by = b[bo + 1], bz = b[bo + 2];
+    out[o] = ay * bz - az * by;
+    out[o + 1] = az * bx - ax * bz;
+    out[o + 2] = ax * by - ay * bx;
+} // Vector3_inline.h:195
+
+/**
+ * Normalizes three floats of a at o in place as gl-matrix does: by the reciprocal square root, a zero axis staying
+ * zero.
+ * @param {Float32Array} a
+ * @param {number} o
+ * @returns {void}
+ */
+function normalizeAxisAt(a, o)
+{
+    let inverse = a[o] * a[o] + a[o + 1] * a[o + 1] + a[o + 2] * a[o + 2];
+    if (inverse > 0) inverse = 1 / Math.sqrt(inverse);
+    a[o] *= inverse;
+    a[o + 1] *= inverse;
+    a[o + 2] *= inverse;
+}
 
 /** Vector3 cross product (writes [x, y, z] into out3) */
 function v3Cross(out3, ax, ay, az, bx, by, bz)
@@ -2516,27 +2578,16 @@ function v3Cross(out3, ax, ay, az, bx, by, bz)
  * Cache all input elements before writing so out may overlap the input.
  * @param {matrix} out Receiving matrix.
  * @param {matrix} m Input matrix.
- * @param {number} [det] Optional precomputed determinant; zero copies m, NaN follows the donor arithmetic path.
+ * @param {boolean} copySingular What a zero determinant does: true copies m to out (Matrix.cpp:13-16), false leaves
+ * out untouched (Matrix.cpp:54-57). A NaN determinant follows the donor arithmetic path.
  * @returns {matrix} out
  */
-function inverseInto(out, m, det)
+function inverseInto(out, m, copySingular)
 {
-    // Inline the donor determinant when no scalar return is needed.
-    if (det === undefined)
+    const det = inverseDeterminant[0] = Matrix.determinant(m);
+    if (det === 0 && !copySingular)
     {
-        const a0 = m[0] * m[5] - m[1] * m[4];
-        const a1 = m[0] * m[6] - m[2] * m[4];
-        const a2 = m[0] * m[7] - m[3] * m[4];
-        const a3 = m[1] * m[6] - m[2] * m[5];
-        const a4 = m[1] * m[7] - m[3] * m[5];
-        const a5 = m[2] * m[7] - m[3] * m[6];
-        const b0 = m[8] * m[13] - m[9] * m[12];
-        const b1 = m[8] * m[14] - m[10] * m[12];
-        const b2 = m[8] * m[15] - m[11] * m[12];
-        const b3 = m[9] * m[14] - m[10] * m[13];
-        const b4 = m[9] * m[15] - m[11] * m[13];
-        const b5 = m[10] * m[15] - m[11] * m[14];
-        det = a0 * b5 - a1 * b4 + a2 * b3 + a3 * b2 - a4 * b1 + a5 * b0;
+        return out;
     }
     const f = Math.fround;
     const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3];
@@ -2603,21 +2654,15 @@ const scratch = {
     mat4_7: Matrix.create()
 };
 
-const matrixUtilsScratch = {
-    mat4_0: new Float32Array(16)
-};
+// The determinant inverseInto last worked out, for invertDeterminant to return. It is neither passed in nor returned
+// as a number: a double that crosses a call that is not inlined is put on the heap, 16 bytes a call. Float64, so the
+// determinant is the double Matrix.determinant returned.
+const inverseDeterminant = new Float64Array(1);
 
 const f32 = Math.fround;
 
+// Scratch for the TriMath functions, whose Carbon locals are float: a Vector3 and a Quaternion.
 const triMathScratch = {
     vec3_0: new Float32Array(3),
-    quat_0: new Float32Array(4),
-    quat_1: new Float32Array(4),
-    mat4_0: new Float32Array(16),
-    mat4_1: new Float32Array(16),
-    sq: new Float32Array(3),
-    quat: new Float32Array(5),
-    ret: new Float32Array(5),
-    tmp: new Float64Array(12),
-    src: new Float64Array(16)
+    quat_1: new Float32Array(4)
 };

@@ -870,3 +870,55 @@ test("transformVector3 takes w from the point, fixing CE-508", () =>
     const p = Matrix.transformVector3(new Float32Array(4), point, projection);
     assert.equal(p[3], 3);
 });
+
+test("invert copies a singular matrix; invertDeterminant returns zero and leaves out untouched", () =>
+{
+    const singular = Matrix.set(new Float32Array(16), 1, 2, 3, 4, 2, 4, 6, 8, 0, 1, 0, 0, 5, 0, 0, 1);
+    assert.strictEqual(Matrix.determinant(singular), 0);
+    assert.deepStrictEqual(Matrix.invert(new Float32Array(16).fill(9), singular), singular);
+
+    const out = new Float32Array(16).fill(9);
+    assert.strictEqual(Matrix.invertDeterminant(out, singular), 0);
+    assert.deepStrictEqual(out, new Float32Array(16).fill(9));
+});
+
+test("invertDeterminant returns Matrix.determinant's number, unrounded, and writes what invert writes", () =>
+{
+    const m = Matrix.set(new Float32Array(16), 0.3, 2, -1, 0.1, 4, 0.7, 6, 0, -2, 1, 0.9, 0.2, 5, -6, 7, 1.1);
+    const out = new Float32Array(16);
+    assert.strictEqual(Matrix.invertDeterminant(out, m), Matrix.determinant(m));
+    assert.deepStrictEqual(out, Matrix.invert(new Float32Array(16), m));
+
+    // out may be m
+    const inPlace = new Float32Array(m);
+    assert.strictEqual(Matrix.invertDeterminant(inPlace, inPlace), Matrix.determinant(m));
+    assert.deepStrictEqual(inPlace, out);
+});
+
+test("transformCoords in place matches transformCoord point by point, and a zero norm gives the origin", () =>
+{
+    const m = Matrix.set(new Float32Array(16), 0.3, 2, -1, 0.1, 4, 0.7, 6, 0, -2, 1, 0.9, 0.2, 5, -6, 7, 1.1);
+    const points = Float32Array.of(1, 2, 3, -4, 5, -6, 0.5, -0.25, 8, 0, 0, 0);
+    const expected = new Float32Array(12);
+    for (let i = 0; i < 4; i++)
+    {
+        expected.set(Matrix.transformCoord(new Float32Array(3), points.subarray(i * 3, i * 3 + 3), m), i * 3);
+    }
+    assert.strictEqual(Matrix.transformCoords(points, 0, 3, points, 0, 3, 4, m), points);
+    assert.deepStrictEqual(points, expected);
+
+    // the fourth column is all zero, so every norm is zero
+    const flat = Matrix.set(new Float32Array(16), 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0);
+    assert.deepStrictEqual(Matrix.transformCoords(new Float32Array(6).fill(9), 0, 3, Float32Array.of(1, 2, 3, 4, 5, 6), 0, 3, 2, flat), new Float32Array(6));
+});
+
+test("transformCoords reads the matrix again for each point when the output array holds it", () =>
+{
+    // points at [0..5], the matrix at [3..18]: the first point's result is written before the second is read
+    const data = Float32Array.of(1, 2, 3, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 1, 2, 3, 1);
+    const expected = new Float32Array(data);
+    Matrix.transformCoord(expected.subarray(0, 3), expected.subarray(0, 3), expected.subarray(3, 19));
+    Matrix.transformCoord(expected.subarray(3, 6), expected.subarray(3, 6), expected.subarray(3, 19));
+    Matrix.transformCoords(data, 0, 3, data, 0, 3, 2, data.subarray(3, 19));
+    assert.deepStrictEqual(data, expected);
+});
