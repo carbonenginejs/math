@@ -10,8 +10,6 @@
 // NaN signs are preserved through typed storage on engines that retain them across
 // Number boundaries. JavaScript does not guarantee that retention or a NaN payload.
 
-const f32 = Math.fround;
-
 /**
  * Carbon Float_16
  * @typedef {number} float16
@@ -171,38 +169,37 @@ function encodeFloat16()
 } // Float16.cpp:83
 
 /**
- * Carbon: Float_16::Float16To32 (math/src/Float16.cpp:179-207), the branch conversion that fills `decodeTable`.
- * @param {number} u Packed uint16 value.
- * @returns {number} Float32 value.
- */
-function decodeFloat16(u)
-{
-    const s = u & 0x8000;
-    const e = (u & 0x7c00) >>> 10;
-    const m = u & 0x3ff;
-    const sgn = s ? -1 : 1;
-
-    if (e === 0)
-    {
-        if (m === 0)
-        {
-            return sgn * 0; /* +0.0 or -0.0 */
-        }
-        return f32(sgn * Math.pow(2, -14) * (m / 1024));
-    }
-    return f32(sgn * Math.pow(2, e - 15) * (1 + m / 1024));
-}
-
-/**
  * Every half's float, indexed by its uint16 bits: Carbon's Float16To32 worked out once for all 65536 encodings.
  * The two NaN encodings, 0x7fff and 0xffff, are written as bits so each keeps its sign.
  */
 const decodeTable = new Float32Array(0x10000); // alloc: lookup table, made once at load
 
-for (let u = 0; u < 0x10000; u++)
+// Carbon: Float_16::Float16To32 (math/src/Float16.cpp:179-207), the branch conversion, run for every half. The
+// product `sgn * pow( 2, e - 15 )` is the same for a sign and exponent's 1024 halves, so it is worked out once for
+// them: the same expression in the same order, and the same float for every half.
+for (let u = 0; u < 0x10000; u += 1024)
 {
-    decodeTable[u] = decodeFloat16(u);
-}
+    const e = (u & 0x7c00) >>> 10;
+    const sgn = u & 0x8000 ? -1 : 1;
+
+    if (e === 0)
+    {
+        const scale = sgn * Math.pow(2, -14);
+        decodeTable[u] = sgn * 0; /* +0.0 or -0.0 */
+        for (let m = 1; m < 1024; m++)
+        {
+            decodeTable[u + m] = scale * (m / 1024);
+        }
+    }
+    else
+    {
+        const scale = sgn * Math.pow(2, e - 15);
+        for (let m = 0; m < 1024; m++)
+        {
+            decodeTable[u + m] = scale * (1 + m / 1024);
+        }
+    }
+} // Float16.cpp:179
 
 const decodeTableBits = new Uint32Array(decodeTable.buffer);
 
