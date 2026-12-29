@@ -504,29 +504,8 @@ export class Matrix
      */
     static fromAxisAngle(out, axis, angle)
     {
-        const vec3_0 = v3Normalize(scratch.vec3_0, axis[0], axis[1], axis[2]);
-        const nx = vec3_0[0], ny = vec3_0[1], nz = vec3_0[2];
-
-        const sinAngle = Math.sin(angle);
-        const cosAngle = Math.cos(angle);
-
-        out[0] = (1.0 - cosAngle) * nx * nx + cosAngle;
-        out[4] = (1.0 - cosAngle) * nx * ny - sinAngle * nz;
-        out[8] = (1.0 - cosAngle) * nx * nz + sinAngle * ny;
-        out[12] = 0;
-        out[1] = (1.0 - cosAngle) * ny * nx + sinAngle * nz;
-        out[5] = (1.0 - cosAngle) * ny * ny + cosAngle;
-        out[9] = (1.0 - cosAngle) * ny * nz - sinAngle * nx;
-        out[13] = 0;
-        out[2] = (1.0 - cosAngle) * nz * nx - sinAngle * ny;
-        out[6] = (1.0 - cosAngle) * nz * ny + sinAngle * nx;
-        out[10] = (1.0 - cosAngle) * nz * nz + cosAngle;
-        out[14] = 0;
-        out[3] = 0;
-        out[7] = 0;
-        out[11] = 0;
-        out[15] = 1;
-        return out;
+        axisAngle[0] = angle;
+        return axisAngleInto(out, axis);
     } // Matrix_inline.h:388
 
     /**
@@ -539,7 +518,8 @@ export class Matrix
      */
     static fromAxisAngleDegrees(out, axis, degrees)
     {
-        return Matrix.fromAxisAngle(out, axis, degreesToRadians(degrees));
+        axisAngle[0] = degreesToRadians(degrees);
+        return axisAngleInto(out, axis);
     }
 
     /**
@@ -2432,7 +2412,8 @@ export class Matrix
     static rotateAxisAngleBefore(out, axis, angle, m)
     {
         const mat4_0 = scratch.mat4_0;
-        Matrix.fromAxisAngle(mat4_0, axis, angle);
+        axisAngle[0] = angle;
+        axisAngleInto(mat4_0, axis);
         return Matrix.multiply(out, mat4_0, m);
     }
 
@@ -2633,6 +2614,42 @@ function inverseInto(out, m, copySingular)
     return out;
 }
 
+/**
+ * Carbon: RotationMatrix (math/include/Matrix_inline.h:388-413)
+ * The rotation about an axis by the angle in `axisAngle`: `fromAxisAngle`'s arithmetic. The angle is read from the
+ * module slot and not passed, so that no caller has to put it on the heap to hand it over.
+ * @param {matrix} out Receiving matrix.
+ * @param {Float32Array} axis The axis, 3 floats; normalized here.
+ * @returns {matrix} out
+ */
+function axisAngleInto(out, axis)
+{
+    const vec3_0 = v3Normalize(scratch.vec3_0, axis[0], axis[1], axis[2]);
+    const nx = vec3_0[0], ny = vec3_0[1], nz = vec3_0[2];
+
+    const angle = axisAngle[0];
+    const sinAngle = Math.sin(angle);
+    const cosAngle = Math.cos(angle);
+
+    out[0] = (1.0 - cosAngle) * nx * nx + cosAngle;
+    out[4] = (1.0 - cosAngle) * nx * ny - sinAngle * nz;
+    out[8] = (1.0 - cosAngle) * nx * nz + sinAngle * ny;
+    out[12] = 0;
+    out[1] = (1.0 - cosAngle) * ny * nx + sinAngle * nz;
+    out[5] = (1.0 - cosAngle) * ny * ny + cosAngle;
+    out[9] = (1.0 - cosAngle) * ny * nz - sinAngle * nx;
+    out[13] = 0;
+    out[2] = (1.0 - cosAngle) * nz * nx - sinAngle * ny;
+    out[6] = (1.0 - cosAngle) * nz * ny + sinAngle * nx;
+    out[10] = (1.0 - cosAngle) * nz * nz + cosAngle;
+    out[14] = 0;
+    out[3] = 0;
+    out[7] = 0;
+    out[11] = 0;
+    out[15] = 1;
+    return out;
+} // Matrix_inline.h:388
+
 // ---------------------------------------------------------------------------
 // Transforms
 // ---------------------------------------------------------------------------
@@ -2661,6 +2678,10 @@ const scratch = {
 // as a number: a double that crosses a call that is not inlined is put on the heap, 16 bytes a call. Float64, so the
 // determinant is the double Matrix.determinant returned.
 const inverseDeterminant = new Float64Array(1);
+
+// The angle axisAngleInto turns by, set by its callers. It is not passed as a number: this function is too long for
+// the engine to inline, and a double handed to a call that is not inlined is put on the heap, 16 bytes a call.
+const axisAngle = new Float64Array(1);
 
 const f32 = Math.fround;
 
