@@ -836,6 +836,24 @@ export function sphereFirstContactPoint(out, ballPos, ballRadius, planeNormal)
  */
 export function intersectSegmentSphere(collisionPoint, collisionTime, p0, p1, spherePos, sphereRad)
 {
+    SPHERE_RADIUS[0] = sphereRad;
+    return segmentSphereInto(collisionPoint, collisionTime, p0, p1, spherePos);
+} // Collision.cpp:29
+
+/**
+ * Carbon: IntersectSegmentSphere (destiny/src/Collision.cpp:29-65)
+ * `intersectSegmentSphere`'s arithmetic, for the radius in `SPHERE_RADIUS`. The radius is read from the module slot
+ * and not passed, so that no caller has to put it on the heap to hand it over.
+ * @param {ArrayLike<number>} collisionPoint Receives the hit point on a hit; may be p0, p1 or spherePos.
+ * @param {ArrayLike<number>} collisionTime Receives the time at element 0, on a hit and on a miss past p1.
+ * @param {ArrayLike<number>} p0 The segment's start.
+ * @param {ArrayLike<number>} p1 The segment's end.
+ * @param {ArrayLike<number>} spherePos The sphere's centre.
+ * @returns {boolean} True on a hit.
+ */
+function segmentSphereInto(collisionPoint, collisionTime, p0, p1, spherePos)
+{
+    const sphereRad = SPHERE_RADIUS[0];
     const
         p0x = p0[0], p0y = p0[1], p0z = p0[2],
         dx = p1[0] - p0x, dy = p1[1] - p0y, dz = p1[2] - p0z;
@@ -918,6 +936,28 @@ export function intersectSegmentSphere(collisionPoint, collisionTime, p0, p1, sp
 export function intersectSphereTriangle(collisionPoint, collisionTime, normal, spherePosition, sphereRadius,
     sphereVelocity, a, b, c)
 {
+    SPHERE_RADIUS[0] = sphereRadius;
+    return sphereTriangleInto(collisionPoint, collisionTime, normal, spherePosition, sphereVelocity, a, b, c);
+} // Collision.cpp:67
+
+/**
+ * Carbon: IntersectSphereTriangle (destiny/src/Collision.cpp:67-106)
+ * `intersectSphereTriangle`'s arithmetic, for the radius in `SPHERE_RADIUS`. The radius is read from the module slot
+ * and not passed, so that no caller has to put it on the heap to hand it over; `segmentSphereInto` reads the same
+ * slot.
+ * @param {ArrayLike<number>} collisionPoint Receives the point of the triangle that is hit.
+ * @param {ArrayLike<number>} collisionTime Receives the time at element 0.
+ * @param {ArrayLike<number>} normal Receives the unit normal of the contact.
+ * @param {ArrayLike<number>} spherePosition The sphere's centre at the start.
+ * @param {ArrayLike<number>} sphereVelocity The sphere's displacement over the tested interval.
+ * @param {ArrayLike<number>} a First triangle vertex.
+ * @param {ArrayLike<number>} b Second triangle vertex.
+ * @param {ArrayLike<number>} c Third triangle vertex.
+ * @returns {boolean} True on a hit.
+ */
+function sphereTriangleInto(collisionPoint, collisionTime, normal, spherePosition, sphereVelocity, a, b, c)
+{
+    const sphereRadius = SPHERE_RADIUS[0];
     const vx = sphereVelocity[0], vy = sphereVelocity[1], vz = sphereVelocity[2];
     SPHERE_POSITION[0] = spherePosition[0];
     SPHERE_POSITION[1] = spherePosition[1];
@@ -961,7 +1001,7 @@ export function intersectSphereTriangle(collisionPoint, collisionTime, normal, s
     normal[0] = -vx;
     normal[1] = -vy;
     normal[2] = -vz;
-    if (!intersectSegmentSphere(IMPACT_POINT, collisionTime, HIT_POINT, SEGMENT_P1, SPHERE_POSITION, sphereRadius))
+    if (!segmentSphereInto(IMPACT_POINT, collisionTime, HIT_POINT, SEGMENT_P1, SPHERE_POSITION))
     {
         return false;
     }
@@ -1066,13 +1106,12 @@ export function collideSphereRectangle(collisionPoint, collisionTime, normal, sp
         sphereVelocity[1] * (pcz * pax - pcx * paz) +
         sphereVelocity[2] * (pcx * pay - pcy * pax);
 
+    SPHERE_RADIUS[0] = sphereRadius;
     if (v <= 0.0)
     {
-        return intersectSphereTriangle(collisionPoint, collisionTime, normal, spherePosition, sphereRadius,
-            sphereVelocity, a, b, c);
+        return sphereTriangleInto(collisionPoint, collisionTime, normal, spherePosition, sphereVelocity, a, b, c);
     }
-    return intersectSphereTriangle(collisionPoint, collisionTime, normal, spherePosition, sphereRadius,
-        sphereVelocity, a, c, d);
+    return sphereTriangleInto(collisionPoint, collisionTime, normal, spherePosition, sphereVelocity, a, c, d);
 } // BoxShape.cpp:20
 
 // generateTangents' sums along each UV direction for every vertex: float32, as they are accumulated. Replaced by a
@@ -1092,6 +1131,10 @@ const
     HIT_POINT = new Float64Array(3),
     IMPACT_POINT = new Float64Array(3),
     ROOTS = new Float64Array(2);
+
+// The radius sphereTriangleInto and segmentSphereInto test, set by their callers. It is not passed as a number: a
+// double handed to a call that is not inlined is put on the heap, 16 bytes a call.
+const SPHERE_RADIUS = new Float64Array(1);
 
 /** std::numeric_limits<float>::min(), the smallest normal float. */
 const FLT_MIN = 1.1754943508222875e-38;
