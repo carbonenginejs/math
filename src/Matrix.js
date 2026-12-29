@@ -1678,7 +1678,7 @@ export class Matrix
      */
     static rotationTo(out, v1, v2)
     {
-        const quat_1 = scratch.quat_1;
+        const quat_1 = triMathScratch.quat_1;
         Quaternion.rotationTo(quat_1, v1, v2);
         return Matrix.fromQuat(out, quat_1);
     } // TriMath.cpp:570
