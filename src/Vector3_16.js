@@ -17,16 +17,25 @@ export class Vector3_16
     /** Sets a vector3_16 from float values */
     static set(out, x, y, z)
     {
-        out[0] = Float_16.float32To16(x);
-        out[1] = Float_16.float32To16(y);
-        out[2] = Float_16.float32To16(z);
+        floats[0] = x;
+        floats[1] = y;
+        floats[2] = z;
+        out[0] = Float_16.float32To16At(floats, 0);
+        out[1] = Float_16.float32To16At(floats, 1);
+        out[2] = Float_16.float32To16At(floats, 2);
         return out;
     } // Float16_inline.h:95
 
     /** Sets a vector3_16 from a vector3 */
     static fromVector3(out, v)
     {
-        return Vector3_16.set(out, v[0], v[1], v[2]);
+        floats[0] = v[0];
+        floats[1] = v[1];
+        floats[2] = v[2];
+        out[0] = Float_16.float32To16At(floats, 0);
+        out[1] = Float_16.float32To16At(floats, 1);
+        out[2] = Float_16.float32To16At(floats, 2);
+        return out;
     } // Float16_inline.h:103
 
     /** Decodes a vector3_16 into a vector3 (Float32Array(3)) */
@@ -38,3 +47,8 @@ export class Vector3_16
         return out;
     } // Float16_inline.h:111
 }
+
+// The floats `set` and `fromVector3` encode, float32 as Carbon's arguments are. They are stored here and read by
+// `Float_16.float32To16At`, and not passed to `Float_16.float32To16`: a double handed to a call that is not inlined
+// is put on the heap, 16 bytes a call.
+const floats = new Float32Array(3); // alloc: module scratch, made once at load

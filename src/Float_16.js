@@ -28,73 +28,24 @@ export class Float_16
      */
     static float32To16(value)
     {
-        const float32_0 = scratch.float32_0, uint32_0 = scratch.uint32_0;
-        float32_0[0] = value;
-        const bits = uint32_0[0];
-        const sign = bits >>> 31;
-        const biased = (bits >>> 23) & 0xff;
-
-        /* Deal with special numbers: infinities and NaN */
-        if (biased === 0xff)
-        {
-            return sign ? 0xffff : 0x7fff;
-        }
-
-        /* The 24-bit significand is Carbon's tmp, normalized to [1024, 2048), times 8192 */
-        const significand = (bits & 0x7fffff) | 0x800000;
-
-        /* Mantissa normalized, exponent encoded with excess 15 */
-        let exp = biased - 112;
-        const origexp = exp;
-
-        let mantissa = significand >>> 13;
-        const remainder = significand & 0x1fff;
-        if ((remainder === 0x1000 && (mantissa & 1) === 1) || /* round half to even */
-            (remainder > 0x1000))
-        {
-            mantissa++; /* round to nearest, away from zero */
-        }
-        if (mantissa === 2048)
-        {
-            mantissa = 1024;
-            exp++;
-        }
-
-        let ret;
-        if (exp > 31)
-        {
-            /* too big */
-            ret = 0x7fff; /* INF */
-        }
-        else if (exp <= 0)
-        {
-            /* Denormalized half float */
-
-            /* return 0x0000 (=0.0) for numbers too small to represent in half floats */
-            if (exp < -11)
-            {
-                return sign << 15;
-            }
-            exp = origexp;
-
-            /* the 13 extra bits from single precision are used for rounding */
-            mantissa = significand >>> (1 - exp); /* denormalize */
-
-            mantissa -= ~(mantissa >>> 13) & 1; /* round half to even */
-            /* remove 13 least significant bits to get half float precision */
-            mantissa = mantissa >>> 12;
-            const rounding = mantissa & 1;
-            mantissa = mantissa >>> 1;
-
-            ret = mantissa + rounding;
-        }
-        else
-        {
-            ret = (exp << 10) | (mantissa & 0x3ff);
-        }
-
-        return ret | (sign << 15); /* Add the sign */
+        scratch.float32_0[0] = value;
+        return encodeFloat16();
     } // Float16.cpp:83
+
+    /**
+     * Ours: `float32To16` of one element of an array. The float is read from the array and not passed, so that a
+     * caller whose floats are in an array hands no number over: a double handed to a call that is not inlined is
+     * put on the heap, 16 bytes a call.
+     * @meta.cjs
+     * @param {ArrayLike<number>} source The array that holds the float.
+     * @param {number} index The float's index in it.
+     * @returns {number} Packed uint16 value.
+     */
+    static float32To16At(source, index)
+    {
+        scratch.float32_0[0] = source[index];
+        return encodeFloat16();
+    }
 
     /**
      * Carbon: Float_16::Float16To32 (math/src/Float16.cpp:179-207)
@@ -135,7 +86,7 @@ export class Float_16
 
 /**
  * Private overlapping bit views; four bytes of payload, allocated once.
- * Dirty on entry: each codec writes before reading and caches values before reuse.
+ * `float32To16` and `float32To16At` write the float and `encodeFloat16` reads its bits, with nothing run between.
  * Never returned or retained by callers; no callbacks or nested scratch users.
  */
 const scratch = {};
@@ -143,6 +94,81 @@ const scratch = {};
 scratch.float32_0 = new Float32Array(1);
 
 scratch.uint32_0 = new Uint32Array(scratch.float32_0.buffer);
+
+/**
+ * Carbon: Float_16::Float32To16 (math/src/Float16.cpp:83-176)
+ * `float32To16`'s arithmetic, for the float in `scratch.float32_0`. The float is read from the module slot and not
+ * passed: this function is too long for the engine to inline, and a double handed to a call that is not inlined is
+ * put on the heap, 16 bytes a call.
+ * @returns {number} Packed uint16 value.
+ */
+function encodeFloat16()
+{
+    const bits = scratch.uint32_0[0];
+    const sign = bits >>> 31;
+    const biased = (bits >>> 23) & 0xff;
+
+    /* Deal with special numbers: infinities and NaN */
+    if (biased === 0xff)
+    {
+        return sign ? 0xffff : 0x7fff;
+    }
+
+    /* The 24-bit significand is Carbon's tmp, normalized to [1024, 2048), times 8192 */
+    const significand = (bits & 0x7fffff) | 0x800000;
+
+    /* Mantissa normalized, exponent encoded with excess 15 */
+    let exp = biased - 112;
+    const origexp = exp;
+
+    let mantissa = significand >>> 13;
+    const remainder = significand & 0x1fff;
+    if ((remainder === 0x1000 && (mantissa & 1) === 1) || /* round half to even */
+        (remainder > 0x1000))
+    {
+        mantissa++; /* round to nearest, away from zero */
+    }
+    if (mantissa === 2048)
+    {
+        mantissa = 1024;
+        exp++;
+    }
+
+    let ret;
+    if (exp > 31)
+    {
+        /* too big */
+        ret = 0x7fff; /* INF */
+    }
+    else if (exp <= 0)
+    {
+        /* Denormalized half float */
+
+        /* return 0x0000 (=0.0) for numbers too small to represent in half floats */
+        if (exp < -11)
+        {
+            return sign << 15;
+        }
+        exp = origexp;
+
+        /* the 13 extra bits from single precision are used for rounding */
+        mantissa = significand >>> (1 - exp); /* denormalize */
+
+        mantissa -= ~(mantissa >>> 13) & 1; /* round half to even */
+        /* remove 13 least significant bits to get half float precision */
+        mantissa = mantissa >>> 12;
+        const rounding = mantissa & 1;
+        mantissa = mantissa >>> 1;
+
+        ret = mantissa + rounding;
+    }
+    else
+    {
+        ret = (exp << 10) | (mantissa & 0x3ff);
+    }
+
+    return ret | (sign << 15); /* Add the sign */
+} // Float16.cpp:83
 
 /**
  * Carbon: Float_16::Float16To32 (math/src/Float16.cpp:179-207), the branch conversion that fills `decodeTable`.

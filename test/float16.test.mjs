@@ -298,3 +298,71 @@ test("Float16.DecodingMatchesCarbonBranchConversionForEveryHalf (JS-added)", () 
     value[0] = to32(0xffff);
     assert.equal(bits[0], 0xffc00000);
 });
+
+test("Float16.ArrayAndVectorEncodingMatchesFloat32To16 (JS-added)", () =>
+{
+    const value = new Float32Array(4), bits = new Uint32Array(value.buffer);
+    const doubles = new Float64Array(4), plain = [ 0, 0, 0, 0 ];
+    const out2 = Vector2_16.create(), out3 = Vector3_16.create(), out4 = Vector4_16.create();
+    const check = pattern =>
+    {
+        // Four floats a call: the pattern, its sign flipped, and the two patterns beside it.
+        bits[0] = pattern;
+        bits[1] = (pattern ^ 0x80000000) >>> 0;
+        bits[2] = (pattern + 1) >>> 0;
+        bits[3] = (pattern - 1) >>> 0;
+        const expected = [ carbonFloat32To16(value[0]), carbonFloat32To16(value[1]), carbonFloat32To16(value[2]), carbonFloat32To16(value[3]) ];
+        let same = true;
+        for (let i = 0; i < 4; i++)
+        {
+            same = same && Float_16.float32To16At(value, i) === expected[i] && to16(value[i]) === expected[i];
+        }
+        Vector2_16.fromVector2(out2, value);
+        same = same && out2[0] === expected[0] && out2[1] === expected[1];
+        Vector2_16.set(out2, value[2], value[3]);
+        same = same && out2[0] === expected[2] && out2[1] === expected[3];
+        Vector3_16.fromVector3(out3, value);
+        same = same && out3[0] === expected[0] && out3[1] === expected[1] && out3[2] === expected[2];
+        Vector3_16.set(out3, value[3], value[2], value[1]);
+        same = same && out3[0] === expected[3] && out3[1] === expected[2] && out3[2] === expected[1];
+        Vector4_16.fromVector4(out4, value);
+        same = same && out4[0] === expected[0] && out4[1] === expected[1] && out4[2] === expected[2] && out4[3] === expected[3];
+        Vector4_16.set(out4, value[3], value[2], value[1], value[0]);
+        same = same && out4[0] === expected[3] && out4[1] === expected[2] && out4[2] === expected[1] && out4[3] === expected[0];
+        if (!same) assert.fail(`0x${pattern.toString(16)}`);
+    };
+
+    // A sample of all 2^32 float32 bit patterns: every 1048573rd.
+    for (let pattern = 0; pattern < 2 ** 32; pattern += 1048573) check(pattern);
+
+    // Every sign and exponent, with the fractions on each rounding boundary.
+    const fractions = [ 0, 0x1000, 0x1fff, 0x3000, 0x400000, 0x7fefff, 0x7ff000, 0x7fffff ];
+    for (let high = 0; high < 512; high++)
+    {
+        for (let i = 0; i < fractions.length; i++) check((high * 0x800000 + fractions[i]) >>> 0);
+    }
+
+    // A source that is not a Float32Array is rounded to float32 first, as float32To16 rounds its argument.
+    const numbers = [ 1 / 3, -1e300, 2 ** -25 * (1 + 2 ** -40), 65519.999999 ];
+    for (let i = 0; i < 4; i++)
+    {
+        doubles[i] = numbers[i];
+        plain[i] = numbers[i];
+    }
+    const expected = numbers.map(carbonFloat32To16);
+    for (let i = 0; i < 4; i++)
+    {
+        assert.equal(Float_16.float32To16At(doubles, i), expected[i]);
+        assert.equal(Float_16.float32To16At(plain, i), expected[i]);
+    }
+    assert.deepEqual(Array.from(Vector4_16.fromVector4(out4, doubles)), expected);
+    assert.deepEqual(Array.from(Vector4_16.fromVector4(out4, plain)), expected);
+    assert.deepEqual(Array.from(Vector3_16.fromVector3(out3, plain)), expected.slice(0, 3));
+    assert.deepEqual(Array.from(Vector2_16.fromVector2(out2, doubles)), expected.slice(0, 2));
+    assert.deepEqual(Array.from(Vector4_16.set(out4, numbers[0], numbers[1], numbers[2], numbers[3])), expected);
+
+    // The outputs are the arrays handed in.
+    assert.equal(Vector2_16.set(out2, 1, 2), out2);
+    assert.equal(Vector3_16.fromVector3(out3, value), out3);
+    assert.equal(Vector4_16.fromVector4(out4, value), out4);
+});
