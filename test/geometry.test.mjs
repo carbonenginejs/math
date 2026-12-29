@@ -701,3 +701,26 @@ test("collideSphereRectangle: outputs may be the sphere's position and velocity"
     assert.deepEqual(Array.from(position), [ 5, 5, 0 ]);
     assert.deepEqual(Array.from(velocity), [ 0, 0, 1 ]);
 });
+
+test("generateTangents gives a mesh the same tangents after a larger mesh, in arrays of its own", () =>
+{
+    const
+        normals = geometry.generateNormals(POSITIONS, INDICES),
+        first = geometry.generateTangents(POSITIONS, normals, UVS, INDICES),
+        largePositions = [], largeNormals = [], largeUvs = [], largeIndices = [];
+
+    for (let i = 0; i < 64; i++)
+    {
+        largePositions.push(Math.sin(i), Math.cos(i * 2), i * 0.25);
+        largeNormals.push(0, 0, 1);
+        largeUvs.push(Math.cos(i), Math.sin(i * 3));
+    }
+    for (let i = 0; i < 62; i++) largeIndices.push(i, i + 1, i + 2);
+    const large = geometry.generateTangents(largePositions, largeNormals, largeUvs, largeIndices);
+    assert.equal(large.tangents.length, 192);
+
+    const second = geometry.generateTangents(POSITIONS, normals, UVS, INDICES);
+    assert.notEqual(second.tangents, first.tangents);
+    assert.equal(second.tangents.length, 9);
+    assert.deepEqual(second, first);
+});

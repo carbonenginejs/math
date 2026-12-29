@@ -275,10 +275,7 @@ export function generateTangents(positions, normals, uvs, indices)
 {
     validatePositions(positions);
 
-    const
-        vertexCount = positions.length / 3,
-        tan1 = new Float32Array(vertexCount * 3),
-        tan2 = new Float32Array(vertexCount * 3);
+    const vertexCount = positions.length / 3;
 
     if (!normals || normals.length !== positions.length ||
         !uvs || uvs.length !== vertexCount * 2)
@@ -286,6 +283,16 @@ export function generateTangents(positions, normals, uvs, indices)
         throw new Error("Tangent channels do not match the vertex count");
     }
     validateIndices(indices, vertexCount);
+
+    // The two per-vertex sums, in scratch that grows to the largest mesh seen and is cleared for this one
+    if (tangentSums1.length < positions.length)
+    {
+        tangentSums1 = new Float32Array(positions.length);
+        tangentSums2 = new Float32Array(positions.length);
+    }
+    const tan1 = tangentSums1, tan2 = tangentSums2;
+    tan1.fill(0, 0, positions.length);
+    tan2.fill(0, 0, positions.length);
 
     for (let t = 0; t < indices.length; t += 3)
     {
@@ -1067,6 +1074,12 @@ export function collideSphereRectangle(collisionPoint, collisionTime, normal, sp
     return intersectSphereTriangle(collisionPoint, collisionTime, normal, spherePosition, sphereRadius,
         sphereVelocity, a, c, d);
 } // BoxShape.cpp:20
+
+// generateTangents' sums along each UV direction for every vertex: float32, as they are accumulated. Replaced by a
+// longer pair when a mesh has more vertices than any before it.
+let
+    tangentSums1 = new Float32Array(0),
+    tangentSums2 = new Float32Array(0);
 
 // Scratch for the Destiny sweeps, made once. No function here calls itself, and each reads its scratch before it
 // calls another that writes the same slot.
