@@ -774,9 +774,10 @@ for (const name of names)
         if (!before) line += "  (new)";
         else
         {
-            const same = before.checksum === row.checksum;
-            if (!same && !UNSEEDED.test(name)) changed++;
-            line += pad(before.ns === undefined ? "-" : before.ns, 10) + pad(before.ns && row.ns ? (row.ns / before.ns).toFixed(2) : "-", 7) + (same ? "  yes" : UNSEEDED.test(name) ? "  unseeded" : "  NO");
+            // A function that threw before has no bytes to compare with.
+            const same = before.checksum === row.checksum, excused = UNSEEDED.test(name) || before.checksum === "threw";
+            if (!same && !excused) changed++;
+            line += pad(before.ns === undefined ? "-" : before.ns, 10) + pad(before.ns && row.ns ? (row.ns / before.ns).toFixed(2) : "-", 7) + (same ? "  yes" : UNSEEDED.test(name) ? "  unseeded" : excused ? "  threw before" : "  NO");
         }
     }
     console.log(line);
