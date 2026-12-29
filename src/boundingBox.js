@@ -199,7 +199,7 @@ export function update(min, max, otherMin, otherMax)
  */
 export function updateSphere(min, max, sphere)
 {
-    const { vec3_0 } = scratch;
+    const vec3_0 = scratch.vec3_0;
     const x = sphere[0], y = sphere[1], z = sphere[2], w = sphere[3];
     vec3_0[0] = x - w;
     vec3_0[1] = y - w;
@@ -220,7 +220,7 @@ export function updateSphere(min, max, sphere)
  */
 export function transform(min, max, tf)
 {
-    const { corners } = scratch;
+    const corners = scratch.corners;
     const minX = min[0], minY = min[1], minZ = min[2];
     const maxX = max[0], maxY = max[1], maxZ = max[2];
     corners.set([
@@ -298,7 +298,7 @@ export function intersectRay(minBounds, maxBounds, rayOrigin, rayDir, intersecti
 {
     if (Vector3.exactEquals(minBounds, maxBounds))
     {
-        const { vec3_0 } = scratch;
+        const vec3_0 = scratch.vec3_0;
         Vector3.subtract(vec3_0, minBounds, rayOrigin);
         Vector3.normalize(vec3_0, vec3_0);
         Vector3.subtract(vec3_0, vec3_0, rayDir);
@@ -306,7 +306,7 @@ export function intersectRay(minBounds, maxBounds, rayOrigin, rayDir, intersecti
         return Vector3.squaredLength(vec3_0) < 1e10;
     }
 
-    const { smaller, bigger } = scratch;
+    const smaller = scratch.smaller, bigger = scratch.bigger;
     for (let i = 0; i < 3; ++i)
     {
         const invRayDir = f32(1.0 / rayDir[i]);
@@ -337,7 +337,7 @@ export function intersectRay(minBounds, maxBounds, rayOrigin, rayDir, intersecti
  */
 export function intersectOrientedBoxAxisAlignedBox(centerA, extentsA, orientationA, minBounds, maxBounds)
 {
-    const { centerB, extentsB, orientationB } = scratch;
+    const centerB = scratch.centerB, extentsB = scratch.extentsB, orientationB = scratch.orientationB;
     for (let i = 0; i < 3; ++i)
     {
         centerB[i] = 0.5 * f32(maxBounds[i] + minBounds[i]);
@@ -427,9 +427,10 @@ export function intersectOrientedBoxOrientedBox(centerA, extentsA, orientationA,
         noIntersection = separates(dot3(t, cols[i]), dot3(hA, absCols[i]), hB[i]) || noIntersection;
     }
     // l = a(u|v|w) x b(u|v|w)
-    for (const [ col, crossPermute, absColPermute, absRow, absRowPermute ] of CROSS_AXES)
+    for (let i = 0; i < CROSS_AXES.length; i++)
     {
-        noIntersection = crossAxisSeparates(col, crossPermute, absColPermute, absRow, absRowPermute) || noIntersection;
+        const axes = CROSS_AXES[i];
+        noIntersection = crossAxisSeparates(axes[0], axes[1], axes[2], axes[3], axes[4]) || noIntersection;
     }
 
     // No separating axis found, boxes must intersect.
@@ -445,7 +446,17 @@ function separates(d, dA, dB)
 /** One edge-cross axis, BoundingBox.cpp:452-531, reading the rows/columns in scratch */
 function crossAxisSeparates(col, crossPermute, absColPermute, absRow, absRowPermute)
 {
-    const { cols, absCols, absRows, neg, p0, p1, p2, t, hA, hB } = scratch;
+    const
+        cols = scratch.cols,
+        absCols = scratch.absCols,
+        absRows = scratch.absRows,
+        neg = scratch.neg,
+        p0 = scratch.p0,
+        p1 = scratch.p1,
+        p2 = scratch.p2,
+        t = scratch.t,
+        hA = scratch.hA,
+        hB = scratch.hB;
     for (let c = 0; c < 4; ++c)
     {
         neg[c] = -cols[col][c];
@@ -508,7 +519,7 @@ function dot3(a, b)
  */
 export function intersectTriangleOrientedBox(triangleVertices, invOrientedBox)
 {
-    const { triangle } = scratch;
+    const triangle = scratch.triangle;
     // TransformCoords( v, first, first + 3, tf ), the iterator overload, through the
     // library's strided form
     Matrix.transformCoords(triangle, 0, 3, triangleVertices, 0, 3, 3, invOrientedBox);
@@ -562,7 +573,15 @@ function axisTest(a, b, fa, fb, v, i0, i1, axis0, axis1)
  */
 export function intersectTriangleOrientedBoxVertices(v0, v1, v2, invOrientedBox)
 {
-    const { triangle, vec3_0, e0, e1, e2, normal, vmin, vmax } = scratch;
+    const
+        triangle = scratch.triangle,
+        vec3_0 = scratch.vec3_0,
+        e0 = scratch.e0,
+        e1 = scratch.e1,
+        e2 = scratch.e2,
+        normal = scratch.normal,
+        vmin = scratch.vmin,
+        vmax = scratch.vmax;
     Matrix.transformCoord(vec3_0, v0, invOrientedBox);
     triangle.set(vec3_0, 0);
     Matrix.transformCoord(vec3_0, v1, invOrientedBox);
@@ -747,10 +766,11 @@ export function createItemSetBoxes(staticBounds, boneBounds, skinned, items)
  */
 export function getItemSetBox(out, staticBounds, boneBounds, bones, boneCount)
 {
-    const { boneTF, bone, boxAabb } = scratch;
+    const boneTF = scratch.boneTF, bone = scratch.bone, boxAabb = scratch.boxAabb;
     out.set(staticBounds.subarray(0, 6));
-    for (const [ boneIndex, box ] of boneBounds)
+    for (let b = 0; b < boneBounds.length; b++)
     {
+        const boneIndex = boneBounds[b][0], box = boneBounds[b][1];
         if (boneIndex < (boneCount | 0))
         {
             Matrix.identity(boneTF);
