@@ -775,8 +775,8 @@ for (const name of names)
         else
         {
             const same = before.checksum === row.checksum;
-            if (!same) changed++;
-            line += pad(before.ns === undefined ? "-" : before.ns, 10) + pad(before.ns && row.ns ? (row.ns / before.ns).toFixed(2) : "-", 7) + (same ? "  yes" : "  NO");
+            if (!same && !UNSEEDED.test(name)) changed++;
+            line += pad(before.ns === undefined ? "-" : before.ns, 10) + pad(before.ns && row.ns ? (row.ns / before.ns).toFixed(2) : "-", 7) + (same ? "  yes" : UNSEEDED.test(name) ? "  unseeded" : "  NO");
         }
     }
     console.log(line);
