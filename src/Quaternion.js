@@ -508,27 +508,8 @@ export class Quaternion
      */
     static slerp(out, q1, q2, t)
     {
-        let epsilon = 1.0;
-        let temp = 1.0 - t;
-        let u = t;
-        let dot = Quaternion.dot(q1, q2);
-        if (dot < 0.0)
-        {
-            epsilon = -1.0;
-            dot = -dot;
-        }
-        if (1.0 - dot > 0.001)
-        {
-            const theta = Math.acos(dot);
-            temp = Math.sin(theta * temp) / Math.sin(theta);
-            u = Math.sin(theta * u) / Math.sin(theta);
-        }
-        const x1 = q1[0], y1 = q1[1], z1 = q1[2], w1 = q1[3];
-        out[0] = temp * x1 + epsilon * u * q2[0];
-        out[1] = temp * y1 + epsilon * u * q2[1];
-        out[2] = temp * z1 + epsilon * u * q2[2];
-        out[3] = temp * w1 + epsilon * u * q2[3];
-        return out;
+        slerpT[0] = t;
+        return slerpInto(out, q1, q2);
     } // Quaternion_inline.h:244
 
     /**
@@ -1215,9 +1196,11 @@ export class Quaternion
     static sqlerp(out, a, b, c, d, t)
     {
         const quat_0 = scratch.quat_0, quat_1 = scratch.quat_1;
-        Quaternion.slerp(quat_0, a, d, t);
-        Quaternion.slerp(quat_1, b, c, t);
-        return Quaternion.slerp(out, quat_0, quat_1, 2 * t * (1 - t));
+        slerpT[0] = t;
+        slerpInto(quat_0, a, d);
+        slerpInto(quat_1, b, c);
+        slerpT[0] = 2 * t * (1 - t);
+        return slerpInto(out, quat_0, quat_1);
     }
 
     /**
@@ -1273,6 +1256,45 @@ export class Quaternion
         return out;
     }
 }
+
+/**
+ * Carbon: Slerp (math/include/Quaternion_inline.h:244-265)
+ * Spherical linear interpolation by the t in `slerpT`: `slerp`'s arithmetic. t is read from the module slot and not
+ * passed, so that no caller has to put it on the heap to hand it over.
+ * @param {quaternion} out Receiving quaternion; may be q1 or q2.
+ * @param {quaternion} q1 The quaternion at t = 0.
+ * @param {quaternion} q2 The quaternion at t = 1.
+ * @returns {quaternion} out
+ */
+function slerpInto(out, q1, q2)
+{
+    const t = slerpT[0];
+    let epsilon = 1.0;
+    let temp = 1.0 - t;
+    let u = t;
+    let dot = Quaternion.dot(q1, q2);
+    if (dot < 0.0)
+    {
+        epsilon = -1.0;
+        dot = -dot;
+    }
+    if (1.0 - dot > 0.001)
+    {
+        const theta = Math.acos(dot);
+        temp = Math.sin(theta * temp) / Math.sin(theta);
+        u = Math.sin(theta * u) / Math.sin(theta);
+    }
+    const x1 = q1[0], y1 = q1[1], z1 = q1[2], w1 = q1[3];
+    out[0] = temp * x1 + epsilon * u * q2[0];
+    out[1] = temp * y1 + epsilon * u * q2[1];
+    out[2] = temp * z1 + epsilon * u * q2[2];
+    out[3] = temp * w1 + epsilon * u * q2[3];
+    return out;
+} // Quaternion_inline.h:244
+
+// The t slerpInto interpolates by, set by its callers. It is not passed as a number: a double handed to a call that
+// is not inlined is put on the heap, 16 bytes a call, and one that arrives that way keeps `u` there too.
+const slerpT = new Float64Array(1);
 
 const f32 = Math.fround;
 
