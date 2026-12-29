@@ -1,5 +1,7 @@
 // TriPerlinNoise: Carbon's one-dimensional Perlin noise (trinity/trinity/include/TriMath.h:256-294).
 
+import { random } from "./random.js";
+
 // ------------------------------------------------------------------------------------
 // Noise
 // ------------------------------------------------------------------------------------
