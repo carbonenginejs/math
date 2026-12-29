@@ -594,10 +594,11 @@ describe("Ray intersections", () =>
             closeTo(w0[c] + hit[7] * (w1[c] - w0[c]) + hit[8] * (w2[c] - w0[c]), hit[c], 1e-5, `[${c}]`);
             closeTo(ray[c] + hit[6] * ray[c + 3], hit[c], 1e-12, `[${c}]`);
         }
-        // a unit normal, square to both edges
-        closeTo(Math.hypot(hit[3], hit[4], hit[5]), 1, 1e-12);
-        closeTo(hit[3] * (w1[0] - w0[0]) + hit[4] * (w1[1] - w0[1]) + hit[5] * (w1[2] - w0[2]), 0, 1e-12);
-        closeTo(hit[3] * (w2[0] - w0[0]) + hit[4] * (w2[1] - w0[1]) + hit[5] * (w2[2] - w0[2]), 0, 1e-12);
+        // a unit normal, square to both edges, to the float32 it is held in
+        closeTo(Math.hypot(hit[3], hit[4], hit[5]), 1, 1e-6);
+        closeTo(hit[3] * (w1[0] - w0[0]) + hit[4] * (w1[1] - w0[1]) + hit[5] * (w1[2] - w0[2]), 0, 1e-6);
+        closeTo(hit[3] * (w2[0] - w0[0]) + hit[4] * (w2[1] - w0[1]) + hit[5] * (w2[2] - w0[2]), 0, 1e-6);
+        for (let c = 3; c < 6; c++) assert.equal(hit[c], Math.fround(hit[c]), `[${c}]`);
     });
 
     it("triangle: misses outside it, behind the ray, parallel, and for degenerate inputs", () =>

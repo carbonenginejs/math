@@ -743,6 +743,6 @@ const scratch = {
     vec3_0: new Float32Array(3),
     mat4_0: new Float32Array(16),
     mat4_1: new Float32Array(16),
-    direction: new Float64Array(3),
+    direction: new Float32Array(3),
     uvt: new Float32Array(3)
 };
