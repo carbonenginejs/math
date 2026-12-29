@@ -1,14 +1,6 @@
 // Matrix4d: Carbon's double-precision matrix functions (trinity/trinity/include/TriMath.h).
 
 const scratch = {
-    vec3_0: new Float32Array(3),
-    quat_0: new Float32Array(4),
-    quat_1: new Float32Array(4),
-    mat4_0: new Float32Array(16),
-    mat4_1: new Float32Array(16),
-    sq: new Float32Array(3),
-    quat: new Float32Array(5),
-    ret: new Float32Array(5),
     tmp: new Float64Array(12),
     src: new Float64Array(16)
 };
@@ -140,7 +132,7 @@ export class Matrix4d
      */
     static copy(result, mat)
     {
-        result.set(mat.subarray(0, 16));
+        for (let i = 0; i < 16; i++) result[i] = mat[i];
         return result;
     } // TriMath.cpp:837
 
