@@ -1,7 +1,10 @@
 import { Vector3 } from "./Vector3.js";
 import { XM_PI, quaternionRotationMatrix } from "./directXMath.js";
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
 import { degreesToRadians, lcgRandom01, radiansToDegrees } from "./scalar.js";
+
+/** The pool's bin of four floats: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float32Array, 4);
 
 /**
  * Carbon Quaternion, ported literally from math
@@ -48,7 +51,7 @@ export class Quaternion
      */
     static alloc()
     {
-        return allocView(Float32Array, 4);
+        return bin.length > 0 ? bin.pop() : new Float32Array(4);
     }
 
     /**
@@ -59,7 +62,7 @@ export class Quaternion
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /**

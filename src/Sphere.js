@@ -1,4 +1,7 @@
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
+
+/** The pool's bin of four floats: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float32Array, 4);
 
 /**
  * Carbon Sphere — literal port of math\include\Sphere.h / Sphere_inline.h + src\Sphere.cpp
@@ -33,7 +36,7 @@ export class Sphere
      */
     static alloc()
     {
-        return allocView(Float32Array, 4);
+        return bin.length > 0 ? bin.pop() : new Float32Array(4);
     }
 
     /**
@@ -44,7 +47,7 @@ export class Sphere
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /**

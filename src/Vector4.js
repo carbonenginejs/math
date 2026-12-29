@@ -7,9 +7,12 @@
 // by passing `out === a`; operator!= (:156) is !exactEquals; the free
 // `float * Vector4` (:174) is `scale`.
 
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
 import { Vector3 } from "./Vector3.js";
 import { GAMMA_DECODE, GAMMA_ENCODE, lcgRandom01 } from "./scalar.js";
+
+/** The pool's bin of four floats: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float32Array, 4);
 
 /**
  * Carbon Vector4
@@ -32,7 +35,7 @@ export class Vector4
      */
     static alloc()
     {
-        return allocView(Float32Array, 4);
+        return bin.length > 0 ? bin.pop() : new Float32Array(4);
     }
 
     /**
@@ -43,7 +46,7 @@ export class Vector4
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /** Creates a vector4 from values */

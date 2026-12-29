@@ -2,20 +2,24 @@
 // has none, so a hot path takes its scratch from here and hands it back. The classes' `alloc` and `unalloc` statics
 // are the doors; this module is internal and not exported.
 //
-// Typed arrays are kept in bins by constructor and length. A returned array is handed out again as it is: pooling only
-// its buffer would make a new view on every allocation, which is the garbage the pool is there to avoid.
+// Typed arrays are kept in bins by constructor and length. A class asks for its bin once, when its module loads, and
+// its `alloc` and `unalloc` then pop and push that array with no lookup. Classes of one type and length share a bin.
+// A returned array is handed out again as it is: pooling only its buffer would make a new view on every allocation,
+// which is the garbage the pool is there to avoid.
 
 /** Bins of returned arrays, by constructor and then length. */
 const bins = new Map();
 
 /**
- * The bin for one constructor and length, made on first use.
+ * The bin for one constructor and length, made on first use. Called once per class, at module load; never per
+ * allocation.
  *
+ * @meta.cjs
  * @param {Function} Type A typed-array constructor.
  * @param {number} length The array length.
- * @returns {Array} The bin.
+ * @returns {Array<ArrayBufferView>} The bin: the arrays of that type and length that wait to be handed out again.
  */
-function binOf(Type, length)
+export function binOf(Type, length)
 {
     let byLength = bins.get(Type);
     if (byLength === undefined) bins.set(Type, byLength = new Map());
@@ -24,31 +28,4 @@ function binOf(Type, length)
     if (bin === undefined) byLength.set(length, bin = []);
 
     return bin;
-}
-
-/**
- * Takes an array of a type and length from its bin, or makes one when none waits. Its contents are whatever it last
- * held.
- *
- * @meta.cjs
- * @param {Function} Type A typed-array constructor.
- * @param {number} length The array length.
- * @returns {ArrayBufferView} The array.
- */
-export function allocView(Type, length)
-{
-    const bin = binOf(Type, length);
-    return bin.length > 0 ? bin.pop() : new Type(length);
-}
-
-/**
- * Hands an array back to the bin of its type and length.
- *
- * @meta.cjs
- * @param {ArrayBufferView} array The array; the caller no longer uses it.
- * @returns {void}
- */
-export function freeView(array)
-{
-    binOf(array.constructor, array.length).push(array);
 }

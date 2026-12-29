@@ -9,9 +9,12 @@
 // `float * Vector3` (:157) is `scale`.
 
 import * as scalar from "./scalar.js";
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
 import { vector3LengthEst, vector3Rotate } from "./directXMath.js";
 import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
+
+/** The pool's bin of three floats: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float32Array, 3);
 
 /**
  * Carbon Vector3
@@ -34,7 +37,7 @@ export class Vector3
      */
     static alloc()
     {
-        return allocView(Float32Array, 3);
+        return bin.length > 0 ? bin.pop() : new Float32Array(3);
     }
 
     /**
@@ -45,7 +48,7 @@ export class Vector3
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /**
@@ -56,7 +59,7 @@ export class Vector3
      */
     static unallocMany(vectors)
     {
-        for (let i = 0; i < vectors.length; i++) freeView(vectors[i]);
+        for (let i = 0; i < vectors.length; i++) bin.push(vectors[i]);
     }
 
     /** Creates a vector3 from values */

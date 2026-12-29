@@ -1,4 +1,7 @@
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
+
+/** The pool's bin of six floats: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float32Array, 6);
 
 /**
  * Carbon AxisAlignedBox — literal port of math\include\AxisAlignedBox.h /
@@ -39,7 +42,7 @@ export class AxisAlignedBox
      */
     static alloc()
     {
-        return allocView(Float32Array, 6);
+        return bin.length > 0 ? bin.pop() : new Float32Array(6);
     }
 
     /**
@@ -50,7 +53,7 @@ export class AxisAlignedBox
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /**

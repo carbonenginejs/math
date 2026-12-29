@@ -1,8 +1,11 @@
 import { Quaternion } from "./Quaternion.js";
 import { Vector3 } from "./Vector3.js";
 import { matrixDecompose, matrixLookAtLH, matrixPerspectiveRH } from "./directXMath.js";
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
 import { degreesToRadians } from "./scalar.js";
+
+/** The pool's bin of sixteen floats: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float32Array, 16);
 
 /**
  * Carbon Matrix algorithms with no explicit per-call temporary construction from math
@@ -67,7 +70,7 @@ export class Matrix
      */
     static alloc()
     {
-        return allocView(Float32Array, 16);
+        return bin.length > 0 ? bin.pop() : new Float32Array(16);
     }
 
     /**
@@ -78,7 +81,7 @@ export class Matrix
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /**

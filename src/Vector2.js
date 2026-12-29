@@ -7,9 +7,12 @@
 // by passing `out === a`; operator!= (:146) is !exactEquals; the free
 // `float * Vector2` (:152) is `scale`.
 
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
 import { degreesToRadians, lcgRandom01, radiansToDegrees } from "./scalar.js";
 import { GAMMA_DECODE, GAMMA_ENCODE } from "./scalar.js";
+
+/** The pool's bin of two floats: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float32Array, 2);
 
 /**
  * Carbon Vector2
@@ -32,7 +35,7 @@ export class Vector2
      */
     static alloc()
     {
-        return allocView(Float32Array, 2);
+        return bin.length > 0 ? bin.pop() : new Float32Array(2);
     }
 
     /**
@@ -43,7 +46,7 @@ export class Vector2
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /** Creates a vector2 from values */

@@ -1,4 +1,7 @@
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
+
+/** The pool's bin of four floats: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float32Array, 4);
 
 /**
  * Carbon Plane — literal port of math\include\Plane.h / Plane_inline.h
@@ -28,7 +31,7 @@ export class Plane
      */
     static alloc()
     {
-        return allocView(Float32Array, 4);
+        return bin.length > 0 ? bin.pop() : new Float32Array(4);
     }
 
     /**
@@ -39,7 +42,7 @@ export class Plane
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /**

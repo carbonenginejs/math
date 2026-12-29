@@ -6,7 +6,10 @@
 // (:24-30) are covered by passing `out === a`; unary plus (:33) is `copy`; operator!= (:57) is !exactEquals; the free
 // `double * Vector3d` (:52) is `scale`.
 
-import { allocView, freeView } from "./pool.js";
+import { binOf } from "./pool.js";
+
+/** The pool's bin of three doubles: `alloc` pops it and `unalloc` pushes it. */
+const bin = binOf(Float64Array, 3);
 
 /**
  * Destiny Vector3d
@@ -32,7 +35,7 @@ export class Vector3d
      */
     static alloc()
     {
-        return allocView(Float64Array, 3);
+        return bin.length > 0 ? bin.pop() : new Float64Array(3);
     }
 
     /**
@@ -43,7 +46,7 @@ export class Vector3d
      */
     static unalloc(a)
     {
-        freeView(a);
+        bin.push(a);
     }
 
     /**
