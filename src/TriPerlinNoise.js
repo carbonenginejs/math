@@ -9,9 +9,9 @@ import { random } from "./random.js";
 /**
  * Carbon: TriPerlinNoise (Include/TriMath.h:256-294, TriMath.cpp:1012-1061)
  * One-dimensional Perlin noise over a 256-entry gradient table filled from std::mt19937.
- * A Carbon class, so a class here: the constructor is Carbon's no-argument constructor
- * (seeded from std::random_device, represented by host entropy) and
- * TriPerlinNoise.fromSeed is the seeded one.
+ * A Carbon class, so a class here: the constructor is both of Carbon's, the seeded one and,
+ * with no argument, the one seeded from std::random_device (represented by host entropy).
+ * TriPerlinNoise.fromSeed is the seeded one under a name.
  *
  * @see Perlin 1985, An Image Synthesizer (REFERENCES.md)
  */
@@ -20,12 +20,16 @@ export class TriPerlinNoise
     static TABLE_SIZE = 256;
     static TABLE_MASK = TriPerlinNoise.TABLE_SIZE - 1;
 
-    /** Carbon: TriPerlinNoise::TriPerlinNoise() (TriMath.cpp:1029-1032) */
-    constructor()
+    /**
+     * Carbon: TriPerlinNoise::TriPerlinNoise( uint32_t seed ) (TriMath.cpp:1021-1027)
+     * Carbon: TriPerlinNoise::TriPerlinNoise() (TriMath.cpp:1029-1032), which passes std::random_device()() as the seed
+     * @param {number} [seed] Unsigned 32-bit seed; host entropy when not given.
+     */
+    constructor(seed = random.randomDevice())
     {
         /** Carbon: m_gradients (private) */
         this._m_gradients = new Float64Array(TriPerlinNoise.TABLE_SIZE);
-        this._Seed(random.randomDevice());
+        this._Seed(seed);
     }
 
     /**
@@ -35,23 +39,22 @@ export class TriPerlinNoise
      */
     static fromSeed(seed)
     {
-        const noise = new TriPerlinNoise();
-        noise._Seed(seed);
-        return noise;
+        return new TriPerlinNoise(seed);
     }
 
     /**
      * Fills m_gradients from std::mt19937( seed ), as Carbon's seeded constructor body.
-     * Ours: the constructor bodies' shared step, since a JS class has one constructor.
+     * Ours: that body as a method.
      * @param {number} seed
      */
     _Seed(seed)
     {
         const TABLE_SIZE = TriPerlinNoise.TABLE_SIZE;
         const randGen = random.mt19937(seed);
+        const gradients = this._m_gradients;
         for (let i = 0; i < TABLE_SIZE; ++i)
         {
-            this._m_gradients[i] = ((randGen() % (TABLE_SIZE + TABLE_SIZE)) - TABLE_SIZE) / TABLE_SIZE;
+            gradients[i] = ((randGen() % (TABLE_SIZE + TABLE_SIZE)) - TABLE_SIZE) / TABLE_SIZE;
         }
     }
 

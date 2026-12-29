@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
 import { Matrix, Quaternion, Vector3 } from "../src/index.js";
-import { Matrix4d, Ray, scalar } from "../src/index.js";
+import { Matrix4d, Ray, scalar, TriPerlinNoise } from "../src/index.js";
 import { random } from "../src/random.js";
 
 // Carbon has no TriMath tests, so these check identities the functions must satisfy.
@@ -398,5 +398,34 @@ describe("scalar: smoothStep and the sRGB pair", () =>
             closeTo(scalar.srgbFromLinear(scalar.linearFromSRGB(x)), x, 2e-6, "srgb round trip");
             closeTo(scalar.linearFromSRGB(scalar.srgbFromLinear(x)), x, 2e-6, "linear round trip");
         }
+    });
+});
+
+describe("TriPerlinNoise", () =>
+{
+    test("the seeded constructor and fromSeed fill the table from std::mt19937( seed )", () =>
+    {
+        for (const seed of [ 0, 1, 5489, 0xffffffff ])
+        {
+            const engine = random.mt19937(seed);
+            const expected = new Float64Array(256);
+            for (let i = 0; i < 256; i++) expected[i] = ((engine() % 512) - 256) / 256;
+
+            assert.deepStrictEqual(new TriPerlinNoise(seed)._m_gradients, expected);
+            assert.deepStrictEqual(TriPerlinNoise.fromSeed(seed)._m_gradients, expected);
+        }
+    });
+
+    test("the constructor with no seed takes one from randomDevice", () =>
+    {
+        const a = new TriPerlinNoise(), b = new TriPerlinNoise();
+        assert.notDeepStrictEqual(a._m_gradients, b._m_gradients);
+        for (let i = 0; i < 256; i++) assert.ok(a._m_gradients[i] >= -1 && a._m_gradients[i] < 1);
+    });
+
+    test("perlinNoise1D is the fractal sum of the table seeded with 0", () =>
+    {
+        const noise = TriPerlinNoise.fromSeed(0);
+        assert.strictEqual(TriPerlinNoise.perlinNoise1D(1.37, 2, 3, 4), noise.FractalSum(1.37, 4, 1 / 2, 3));
     });
 });
