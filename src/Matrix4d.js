@@ -31,7 +31,7 @@ export class Matrix4d
      */
     static invert(result, mat)
     {
-        const { tmp, src } = scratch;
+        const tmp = scratch.tmp, src = scratch.src;
         // transpose matrix
         for (let i = 0; i < 4; i++)
         {

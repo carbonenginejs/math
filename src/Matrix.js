@@ -763,7 +763,14 @@ export class Matrix
      */
     static fromTransformationCentered(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
     {
-        const { mat4_0, mat4_1, mat4_2, mat4_3, mat4_4, mat4_5, mat4_6 } = scratch;
+        const
+            mat4_0 = scratch.mat4_0,
+            mat4_1 = scratch.mat4_1,
+            mat4_2 = scratch.mat4_2,
+            mat4_3 = scratch.mat4_3,
+            mat4_4 = scratch.mat4_4,
+            mat4_5 = scratch.mat4_5,
+            mat4_6 = scratch.mat4_6;
 
         let pscx = 0, pscy = 0, pscz = 0;
         if (scalingCenter)
@@ -846,7 +853,14 @@ export class Matrix
      */
     static fromTransformation2D(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
     {
-        const { mat4_0, mat4_1, mat4_2, mat4_3, mat4_4, mat4_5, mat4_6 } = scratch;
+        const
+            mat4_0 = scratch.mat4_0,
+            mat4_1 = scratch.mat4_1,
+            mat4_2 = scratch.mat4_2,
+            mat4_3 = scratch.mat4_3,
+            mat4_4 = scratch.mat4_4,
+            mat4_5 = scratch.mat4_5,
+            mat4_6 = scratch.mat4_6;
 
         let pscx = 0, pscy = 0;
         if (scalingCenter)
@@ -1320,7 +1334,7 @@ export class Matrix
      */
     static transformCoords(outArray, outOffset, outStride, inArray, inOffset, inStride, count, m)
     {
-        const { vec3_0 } = scratch;
+        const vec3_0 = scratch.vec3_0;
         for (let i = 0; i < count; ++i)
         {
             const src = inOffset + i * inStride;
@@ -1664,7 +1678,7 @@ export class Matrix
      */
     static rotationTo(out, v1, v2)
     {
-        const { quat_1 } = scratch;
+        const quat_1 = scratch.quat_1;
         Quaternion.rotationTo(quat_1, v1, v2);
         return Matrix.fromQuat(out, quat_1);
     } // TriMath.cpp:570
@@ -1677,7 +1691,7 @@ export class Matrix
      */
     static arcFromForward(out, v)
     {
-        const { vec3_0 } = scratch;
+        const vec3_0 = scratch.vec3_0;
         Vector3.normalize(vec3_0, v);
         const x = vec3_0[0], y = vec3_0[1], z = vec3_0[2];
         Matrix.identity(out);
@@ -1751,7 +1765,7 @@ export class Matrix
      */
     static rotateAfter(out, m, q)
     {
-        const { mat4_0 } = scratch;
+        const mat4_0 = scratch.mat4_0;
         Matrix.fromQuat(mat4_0, q);
         return Matrix.multiply(out, m, mat4_0);
     } // TriMath.cpp:631
@@ -1766,7 +1780,7 @@ export class Matrix
      */
     static rotateBefore(out, q, m)
     {
-        const { mat4_0 } = scratch;
+        const mat4_0 = scratch.mat4_0;
         Matrix.fromQuat(mat4_0, q);
         return Matrix.multiply(out, mat4_0, m);
     } // TriMath.cpp:639
@@ -1781,7 +1795,7 @@ export class Matrix
      */
     static changeBase(out, fwd, up)
     {
-        const { vec3_0 } = scratch;
+        const vec3_0 = scratch.vec3_0;
         Vector3.cross(vec3_0, up, fwd);
         out[0] = vec3_0[0];
         out[1] = vec3_0[1];
@@ -2413,7 +2427,7 @@ export class Matrix
      */
     static rotateAxisAngleBefore(out, axis, angle, m)
     {
-        const { mat4_0 } = scratch;
+        const mat4_0 = scratch.mat4_0;
         Matrix.fromAxisAngle(mat4_0, axis, angle);
         return Matrix.multiply(out, mat4_0, m);
     }

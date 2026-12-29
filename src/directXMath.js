@@ -28,7 +28,7 @@ const scratch = {
  */
 export function vector3Rotate(out, v, rotationQuaternion)
 {
-    const { a, q, result } = scratch;
+    const a = scratch.a, q = scratch.q, result = scratch.result;
     a[0] = v[0];
     a[1] = v[1];
     a[2] = v[2];
