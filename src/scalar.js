@@ -496,26 +496,35 @@ export function floatToDword(value)
     return DWORD_BITS[0];
 }
 
+// One multiply each way: a division is several times slower than a multiply, and every Degrees form waits on it.
+const DEGREES_TO_RADIANS = Math.PI / 180, RADIANS_TO_DEGREES = 180 / Math.PI;
+
 /**
  * Ours: degrees to radians, for the Degrees forms beside Carbon's radian functions. Carbon takes radians only.
+ * One multiply by PI / 180. Tolerance: stored as a float, the result is within one float step of
+ * `degrees * Math.PI / 180`; `scripts/perf/verify-degrees.mjs` compares the two for every float input and a large
+ * random set of doubles. The doubles themselves can differ in their last places.
  * @meta.cjs
  * @param {number} degrees
  * @returns {number} radians
  */
 export function degreesToRadians(degrees)
 {
-    return degrees * Math.PI / 180;
+    return degrees * DEGREES_TO_RADIANS;
 }
 
 /**
  * Ours: radians to degrees, for the Degrees forms beside Carbon's radian functions. Carbon takes radians only.
+ * One multiply by 180 / PI. Tolerance: stored as a float, the result is within one float step of
+ * `radians * 180 / Math.PI`; `scripts/perf/verify-degrees.mjs` compares the two for every float input and a large
+ * random set of doubles. The doubles themselves can differ in their last places.
  * @meta.cjs
  * @param {number} radians
  * @returns {number} degrees
  */
 export function radiansToDegrees(radians)
 {
-    return radians * 180 / Math.PI;
+    return radians * RADIANS_TO_DEGREES;
 }
 
 /**

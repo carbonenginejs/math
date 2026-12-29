@@ -37,4 +37,33 @@ describe("Degrees forms", () =>
         const degrees = Quaternion.toYawPitchRollDegrees(new Float32Array(3), unit);
         for (let i = 0; i < 3; i++) assert.strictEqual(degrees[i], Math.fround(scalar.radiansToDegrees(radians[i])));
     });
+
+    test("scalar conversions, stored as floats, are within one float step of the multiply and divide", () =>
+    {
+        const bits = new Uint32Array(3), floats = new Float32Array(bits.buffer);
+        let compared = 0, state = 99;
+        const check = x =>
+        {
+            const pairs = [ scalar.degreesToRadians(x), x * Math.PI / 180, scalar.radiansToDegrees(x), x * 180 / Math.PI ];
+            for (let i = 0; i < 4; i += 2)
+            {
+                floats[1] = pairs[i];
+                floats[2] = pairs[i + 1];
+                if (Number.isNaN(floats[1]) && Number.isNaN(floats[2])) continue;
+                // Bits one apart are neighbouring floats when the signs agree; of zeros, both are the same zero here.
+                if (Math.abs(bits[1] - bits[2]) > 1) assert.fail(`${x}: ${pairs[i]} against ${pairs[i + 1]}`);
+            }
+            compared++;
+        };
+        // Every 9973rd float bit pattern, and beside each a double that is not a float.
+        for (let b = 0; b < 2 ** 32; b += 9973)
+        {
+            bits[0] = b;
+            check(floats[0]);
+            state = Math.imul(state, 1103515245) + 12345 >>> 0;
+            check(floats[0] * (1 + state * 2 ** -56));
+        }
+        for (let degrees = -720; degrees <= 720; degrees++) check(degrees);
+        assert.ok(compared > 860000);
+    });
 });
