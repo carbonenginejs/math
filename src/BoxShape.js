@@ -374,152 +374,8 @@ export class BoxShape
     static collideWithSphere(collisionPoint, collisionTime, normal, box, spherePosition, sphereRadius,
         sphereVelocity)
     {
-        const px = spherePosition[0], py = spherePosition[1], pz = spherePosition[2];
-        POSITION[0] = px;
-        POSITION[1] = py;
-        POSITION[2] = pz;
-        VELOCITY[0] = sphereVelocity[0];
-        VELOCITY[1] = sphereVelocity[1];
-        VELOCITY[2] = sphereVelocity[2];
-
-        const connected = BoxShape.closestCorner(box, POSITION) * 3;
-        let couldAlreadyBeInCollision = true;
-        let shortestDistance = -1.0;
-        let closestHalfspace = 0;
-
-        for (let i = 0; i < 3; ++i)
-        {
-            const collisionSide = CONNECTED_SIDES[connected + i];
-
-            // Check which sides of the plane we are on to see if we might already be inside the box
-            // Note that even if we intersect all three planes we might still be at a corner and still not be in
-            // collision.
-            const
-                n = NORMALS + collisionSide * 3,
-                a = SIDE_CORNERS[collisionSide * 4] * 3,
-                nx = box[n], ny = box[n + 1], nz = box[n + 2];
-
-            // fromSphere = m_a - GetPointOnBallThatFirstIntersectsPlane( spherePosition, sphereRadius, m_normal )
-            const halfspaceDistance =
-                nx * (box[a] - (px - nx * sphereRadius)) +
-                ny * (box[a + 1] - (py - ny * sphereRadius)) +
-                nz * (box[a + 2] - (pz - nz * sphereRadius));
-
-            if (halfspaceDistance >= 0.0)
-            {
-                if (halfspaceDistance < shortestDistance || shortestDistance === -1.0)
-                {
-                    shortestDistance = halfspaceDistance;
-                    closestHalfspace = collisionSide;
-                }
-            }
-            else
-            {
-                couldAlreadyBeInCollision = false;
-                break;
-            }
-        }
-
-        if (couldAlreadyBeInCollision)
-        {
-            BoxShape.closestPoint(CLOSEST, box, POSITION);
-            let
-                x = px - CLOSEST[0],
-                y = py - CLOSEST[1],
-                z = pz - CLOSEST[2];
-            const normalLen = Math.sqrt(x * x + y * y + z * z);
-            if (normalLen < sphereRadius)
-            {
-                // Some part of the sphere is inside the box
-                if (normalLen < 1e-10)
-                {
-                    // Our center is inside the box, we want it to go out the same way it entered, if possible
-                    const sphereSpeed = Math.sqrt(VELOCITY[0] * VELOCITY[0] + VELOCITY[1] * VELOCITY[1] +
-                        VELOCITY[2] * VELOCITY[2]);
-                    let side = closestHalfspace, distance;
-                    if (sphereSpeed < 1e-10)
-                    {
-                        // No direction, just pick the closest side.
-                        distance = shortestDistance < 1e-5 ? 1e-5 : shortestDistance;
-                    }
-                    // Find the closest side along the ray
-                    else if (BoxShape.intersectLine(LINE, box, POSITION, VELOCITY))
-                    {
-                        const d1 = Math.abs(LINE[1]), d2 = Math.abs(LINE[3]);
-                        if (d1 < d2)
-                        {
-                            side = LINE[0];
-                            distance = d1 * sphereSpeed;
-                        }
-                        else
-                        {
-                            side = LINE[2];
-                            distance = d2 * sphereSpeed;
-                        }
-                        if (distance < 1e-5)
-                        {
-                            distance = 1e-5;
-                        }
-                    }
-                    else
-                    {
-                        // THIS SHOULD NOT HAPPEN, BUT RETURN THE CLOSEST SIDE HERE ANYWAY
-                        distance = shortestDistance;
-                    }
-                    const n = NORMALS + side * 3;
-                    x = box[n] * distance;
-                    y = box[n + 1] * distance;
-                    z = box[n + 2] * distance;
-                }
-                else
-                {
-                    // Our center must be outside the box
-                    const
-                        extricationDistance = Math.abs(sphereRadius - normalLen),
-                        norm = 1.0 / normalLen;
-                    x = x * norm * extricationDistance;
-                    y = y * norm * extricationDistance;
-                    z = z * norm * extricationDistance;
-                }
-                normal[0] = x;
-                normal[1] = y;
-                normal[2] = z;
-                collisionTime[0] = 0.0;
-                return true;
-            }
-            normal[0] = x;
-            normal[1] = y;
-            normal[2] = z;
-        }
-
-        // Check for collision with the sides.
-        for (let i = 0; i < 3; ++i)
-        {
-            const corners = CONNECTED_SIDES[connected + i] * 4;
-            const
-                a = SIDE_CORNERS[corners] * 3,
-                b = SIDE_CORNERS[corners + 1] * 3,
-                c = SIDE_CORNERS[corners + 2] * 3,
-                d = SIDE_CORNERS[corners + 3] * 3;
-            SIDE_A[0] = box[a];
-            SIDE_A[1] = box[a + 1];
-            SIDE_A[2] = box[a + 2];
-            SIDE_B[0] = box[b];
-            SIDE_B[1] = box[b + 1];
-            SIDE_B[2] = box[b + 2];
-            SIDE_C[0] = box[c];
-            SIDE_C[1] = box[c + 1];
-            SIDE_C[2] = box[c + 2];
-            SIDE_D[0] = box[d];
-            SIDE_D[1] = box[d + 1];
-            SIDE_D[2] = box[d + 2];
-            if (collideSphereRectangle(collisionPoint, collisionTime, normal, POSITION, sphereRadius, VELOCITY,
-                SIDE_A, SIDE_B, SIDE_C, SIDE_D))
-            {
-                return true;
-            }
-        }
-        return false;
+        SPHERE_RADIUS[0] = sphereRadius;
+        return collideWithSphereInto(collisionPoint, collisionTime, normal, box, spherePosition, sphereVelocity);
     } // BoxShape.cpp:200
 
     /**
@@ -549,6 +405,169 @@ export class BoxShape
         return Math.sqrt(x * x + y * y + z * z) / 2.0;
     } // BoxShape.cpp:303
 }
+
+/**
+ * Carbon: BoxShape::CollideWithSphere (destiny/src/BoxShape.cpp:200-295)
+ * `BoxShape.collideWithSphere`'s arithmetic, for the radius in `SPHERE_RADIUS`. The radius is read from the module
+ * slot and not passed, so that no caller has to put it on the heap to hand it over.
+ * @param {ArrayLike<number>} collisionPoint Receives the point of the box that is hit; untouched on overlap.
+ * @param {ArrayLike<number>} collisionTime Receives the time at element 0.
+ * @param {ArrayLike<number>} normal Receives the unit normal of the contact, or the extrication vector.
+ * @param {boxShape} box
+ * @param {ArrayLike<number>} spherePosition The sphere's centre at the start.
+ * @param {ArrayLike<number>} sphereVelocity The sphere's displacement over the tested interval.
+ * @returns {boolean} True on an overlap or a hit.
+ */
+function collideWithSphereInto(collisionPoint, collisionTime, normal, box, spherePosition, sphereVelocity)
+{
+    const sphereRadius = SPHERE_RADIUS[0];
+    const px = spherePosition[0], py = spherePosition[1], pz = spherePosition[2];
+    POSITION[0] = px;
+    POSITION[1] = py;
+    POSITION[2] = pz;
+    VELOCITY[0] = sphereVelocity[0];
+    VELOCITY[1] = sphereVelocity[1];
+    VELOCITY[2] = sphereVelocity[2];
+
+    const connected = BoxShape.closestCorner(box, POSITION) * 3;
+    let couldAlreadyBeInCollision = true;
+    let shortestDistance = -1.0;
+    let closestHalfspace = 0;
+
+    for (let i = 0; i < 3; ++i)
+    {
+        const collisionSide = CONNECTED_SIDES[connected + i];
+
+        // Check which sides of the plane we are on to see if we might already be inside the box
+        // Note that even if we intersect all three planes we might still be at a corner and still not be in
+        // collision.
+        const
+            n = NORMALS + collisionSide * 3,
+            a = SIDE_CORNERS[collisionSide * 4] * 3,
+            nx = box[n], ny = box[n + 1], nz = box[n + 2];
+
+        // fromSphere = m_a - GetPointOnBallThatFirstIntersectsPlane( spherePosition, sphereRadius, m_normal )
+        const halfspaceDistance =
+            nx * (box[a] - (px - nx * sphereRadius)) +
+            ny * (box[a + 1] - (py - ny * sphereRadius)) +
+            nz * (box[a + 2] - (pz - nz * sphereRadius));
+
+        if (halfspaceDistance >= 0.0)
+        {
+            if (halfspaceDistance < shortestDistance || shortestDistance === -1.0)
+            {
+                shortestDistance = halfspaceDistance;
+                closestHalfspace = collisionSide;
+            }
+        }
+        else
+        {
+            couldAlreadyBeInCollision = false;
+            break;
+        }
+    }
+
+    if (couldAlreadyBeInCollision)
+    {
+        BoxShape.closestPoint(CLOSEST, box, POSITION);
+        let
+            x = px - CLOSEST[0],
+            y = py - CLOSEST[1],
+            z = pz - CLOSEST[2];
+        const normalLen = Math.sqrt(x * x + y * y + z * z);
+        if (normalLen < sphereRadius)
+        {
+            // Some part of the sphere is inside the box
+            if (normalLen < 1e-10)
+            {
+                // Our center is inside the box, we want it to go out the same way it entered, if possible
+                const sphereSpeed = Math.sqrt(VELOCITY[0] * VELOCITY[0] + VELOCITY[1] * VELOCITY[1] +
+                    VELOCITY[2] * VELOCITY[2]);
+                let side = closestHalfspace, distance;
+                if (sphereSpeed < 1e-10)
+                {
+                    // No direction, just pick the closest side.
+                    distance = shortestDistance < 1e-5 ? 1e-5 : shortestDistance;
+                }
+                // Find the closest side along the ray
+                else if (BoxShape.intersectLine(LINE, box, POSITION, VELOCITY))
+                {
+                    const d1 = Math.abs(LINE[1]), d2 = Math.abs(LINE[3]);
+                    if (d1 < d2)
+                    {
+                        side = LINE[0];
+                        distance = d1 * sphereSpeed;
+                    }
+                    else
+                    {
+                        side = LINE[2];
+                        distance = d2 * sphereSpeed;
+                    }
+                    if (distance < 1e-5)
+                    {
+                        distance = 1e-5;
+                    }
+                }
+                else
+                {
+                    // THIS SHOULD NOT HAPPEN, BUT RETURN THE CLOSEST SIDE HERE ANYWAY
+                    distance = shortestDistance;
+                }
+                const n = NORMALS + side * 3;
+                x = box[n] * distance;
+                y = box[n + 1] * distance;
+                z = box[n + 2] * distance;
+            }
+            else
+            {
+                // Our center must be outside the box
+                const
+                    extricationDistance = Math.abs(sphereRadius - normalLen),
+                    norm = 1.0 / normalLen;
+                x = x * norm * extricationDistance;
+                y = y * norm * extricationDistance;
+                z = z * norm * extricationDistance;
+            }
+            normal[0] = x;
+            normal[1] = y;
+            normal[2] = z;
+            collisionTime[0] = 0.0;
+            return true;
+        }
+        normal[0] = x;
+        normal[1] = y;
+        normal[2] = z;
+    }
+
+    // Check for collision with the sides.
+    for (let i = 0; i < 3; ++i)
+    {
+        const corners = CONNECTED_SIDES[connected + i] * 4;
+        const
+            a = SIDE_CORNERS[corners] * 3,
+            b = SIDE_CORNERS[corners + 1] * 3,
+            c = SIDE_CORNERS[corners + 2] * 3,
+            d = SIDE_CORNERS[corners + 3] * 3;
+        SIDE_A[0] = box[a];
+        SIDE_A[1] = box[a + 1];
+        SIDE_A[2] = box[a + 2];
+        SIDE_B[0] = box[b];
+        SIDE_B[1] = box[b + 1];
+        SIDE_B[2] = box[b + 2];
+        SIDE_C[0] = box[c];
+        SIDE_C[1] = box[c + 1];
+        SIDE_C[2] = box[c + 2];
+        SIDE_D[0] = box[d];
+        SIDE_D[1] = box[d + 1];
+        SIDE_D[2] = box[d + 2];
+        if (collideSphereRectangle(collisionPoint, collisionTime, normal, POSITION, sphereRadius, VELOCITY,
+            SIDE_A, SIDE_B, SIDE_C, SIDE_D))
+        {
+            return true;
+        }
+    }
+    return false;
+} // BoxShape.cpp:200
 
 /** Where the six side normals start in a box. */
 const NORMALS = 24;
@@ -604,3 +623,7 @@ const
     SIDE_B = new Float64Array(3),
     SIDE_C = new Float64Array(3),
     SIDE_D = new Float64Array(3);
+
+// The radius collideWithSphereInto tests, set by its caller. It is not passed as a number: a double handed to a call
+// that is not inlined is put on the heap, 16 bytes a call.
+const SPHERE_RADIUS = new Float64Array(1);
