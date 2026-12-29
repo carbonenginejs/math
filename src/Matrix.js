@@ -444,11 +444,26 @@ export class Matrix
      */
     static fromScaling(out, scaling)
     {
-        return Matrix.set(out,
-            scaling[0], 0, 0, 0,
-            0, scaling[1], 0, 0,
-            0, 0, scaling[2], 0,
-            0, 0, 0, 1);
+        // Written element by element and not through Matrix.set: a call to set that is not inlined puts each
+        // scale on the heap to hand it over.
+        const sx = scaling[0], sy = scaling[1], sz = scaling[2];
+        out[0] = sx;
+        out[1] = 0;
+        out[2] = 0;
+        out[3] = 0;
+        out[4] = 0;
+        out[5] = sy;
+        out[6] = 0;
+        out[7] = 0;
+        out[8] = 0;
+        out[9] = 0;
+        out[10] = sz;
+        out[11] = 0;
+        out[12] = 0;
+        out[13] = 0;
+        out[14] = 0;
+        out[15] = 1;
+        return out;
     } // Matrix_inline.h:355
 
     /**
