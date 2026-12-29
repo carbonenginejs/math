@@ -29,6 +29,7 @@ expired (searched 2026-12-29).
 
 **Ericson 2004, closest point on a triangle.** Christer Ericson, *Real-Time Collision Detection*, Morgan Kaufmann,
 2004, §5.1.5, "Closest Point on Triangle to Point". ISBN 978-1-55860-732-3
+Patent: none found on the method (searched 2026-12-29).
 - `src/geometry.js`, `closestPointOnTriangle`: the Voronoi-region test, by way of Carbon.
 
 **Gottschalk et al. 1996.** S. Gottschalk, M. C. Lin, D. Manocha, "OBBTree: A Hierarchical Structure for Rapid
