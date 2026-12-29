@@ -1059,7 +1059,7 @@ export class Vector3
      */
     static rotateToPlane(out, point, p0, n)
     {
-        const { vec3_0 } = scratch;
+        const vec3_0 = scratch.vec3_0;
         const p0x = p0[0], p0y = p0[1], p0z = p0[2];
         Vector3.subtract(vec3_0, point, p0);
         const length = f32(Vector3.length(vec3_0));
@@ -1101,7 +1101,7 @@ export class Vector3
      */
     static rotatedBasisQuaternion(out, xyz, q)
     {
-        const { sq, quat, ret } = scratch;
+        const sq = scratch.sq, quat = scratch.quat, ret = scratch.ret;
         const ww = f32(q[3] * q[3]);
         sq[0] = -q[0] * q[0];
         sq[1] = -q[1] * q[1];

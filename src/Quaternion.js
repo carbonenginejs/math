@@ -567,7 +567,7 @@ export class Quaternion
      */
     static fromDirection(out, v)
     {
-        const { vec3_0 } = scratch;
+        const vec3_0 = scratch.vec3_0;
         Vector3.normalize(vec3_0, v);
         out[0] = vec3_0[0];
         out[1] = vec3_0[1];
@@ -611,7 +611,7 @@ export class Quaternion
         const magic2 = f32(out[3] + f32(0.99999));
         if (0.0 > magic2)
         {
-            const { vec3_0 } = scratch;
+            const vec3_0 = scratch.vec3_0;
             vec3_0[0] = out[0] * 1000000.0;
             vec3_0[1] = out[1] * 1000000.0;
             vec3_0[2] = out[2] * 1000000.0;
@@ -646,7 +646,7 @@ export class Quaternion
      */
     static rotationTo(out, v1, v2)
     {
-        const { quat_0 } = scratch;
+        const quat_0 = scratch.quat_0;
         Quaternion.fromDirection(out, v1);
         Quaternion.fromDirection(quat_0, v2);
         Quaternion.conjugate(quat_0, quat_0);
@@ -662,7 +662,7 @@ export class Quaternion
      */
     static arcFromForward(out, v)
     {
-        const { vec3_0 } = scratch;
+        const vec3_0 = scratch.vec3_0;
         Vector3.normalize(vec3_0, v);
         if (vec3_0[2] < f32(0.99999))
         {
@@ -726,7 +726,7 @@ export class Quaternion
         if (Math.abs(Math.abs(y) - 1.0) < f32(0.00001))
         {
             // combinedRoll = q * conjugate(qPitch), qPitch = (pitchX, 0, 0, pitchW)
-            const { quat_0, quat_1 } = scratch;
+            const quat_0 = scratch.quat_0, quat_1 = scratch.quat_1;
             quat_1[0] = -pitchX;
             quat_1[1] = 0.0;
             quat_1[2] = 0.0;
@@ -1184,7 +1184,7 @@ export class Quaternion
      */
     static setAxes(out, view, right, up)
     {
-        const { mat3_0 } = scratch;
+        const mat3_0 = scratch.mat3_0;
         mat3_0[0] = right[0];
         mat3_0[3] = right[1];
         mat3_0[6] = right[2];
@@ -1211,7 +1211,7 @@ export class Quaternion
      */
     static sqlerp(out, a, b, c, d, t)
     {
-        const { quat_0, quat_1 } = scratch;
+        const quat_0 = scratch.quat_0, quat_1 = scratch.quat_1;
         Quaternion.slerp(quat_0, a, d, t);
         Quaternion.slerp(quat_1, b, c, t);
         return Quaternion.slerp(out, quat_0, quat_1, 2 * t * (1 - t));

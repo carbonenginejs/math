@@ -124,7 +124,7 @@ export class Ray
      */
     static fromProjectionCoord(x, y, projMat, viewMat, rayStart, rayDir)
     {
-        const { mat4_0, mat4_1, vec3_0 } = scratch;
+        const mat4_0 = scratch.mat4_0, mat4_1 = scratch.mat4_1, vec3_0 = scratch.vec3_0;
         if (!Matrix.tryInvert(mat4_0, projMat))
         {
             return false;
