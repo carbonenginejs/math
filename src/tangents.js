@@ -279,7 +279,12 @@ function decodeFrameInto(u0, u1, u2, u3, outT, outB, outN)
 export function decodeFrame(u)
 {
     const frameIsNull = decodeFrameInto(u[0], u[1], u[2], u[3], frameT, frameB, frameN);
-    return { T: Array.from(frameT), B: Array.from(frameB), N: Array.from(frameN), null: frameIsNull };
+    return {
+        T: [ frameT[0], frameT[1], frameT[2] ],
+        B: [ frameB[0], frameB[1], frameB[2] ],
+        N: [ frameN[0], frameN[1], frameN[2] ],
+        null: frameIsNull
+    };
 }
 
 /**
@@ -295,6 +300,16 @@ export function decodeFrame(u)
  * @returns {number[]} Four UNorm values in `[0, 1]`.
  */
 export function encodeFrame(T, B, N)
+{
+    encodeFrameInto(encoded, 0, T, B, N);
+    return [ encoded[0], encoded[1], encoded[2], encoded[3] ];
+}
+
+/** The four values encodeFrame returns, between encodeFrameInto and the array it builds. */
+const encoded = new Float64Array(4);
+
+/** encodeFrame's arithmetic, written to `out` at `offset` so that packFrames makes no array for each vertex. */
+function encodeFrameInto(out, offset, T, B, N)
 {
     const a0 = Math.atan2(T[1], T[0]);
     let a1 = Math.acos(clamp(T[2], -1, 1));
@@ -317,12 +332,21 @@ export function encodeFrame(T, B, N)
         if (a3 === 0) a3 = POLAR_EPSILON;
     }
 
-    return [ encodeAngle(a0), encodeAngle(a1), encodeAngle(a2), encodeAngle(a3) ];
+    out[offset] = encodeAngle(a0);
+    out[offset + 1] = encodeAngle(a1);
+    out[offset + 2] = encodeAngle(a2);
+    out[offset + 3] = encodeAngle(a3);
 }
 
 function encodeAngle(angle)
 {
     return clamp((angle + FRAME_PI) / FRAME_TAU, 0, 1);
+}
+
+/** Whether a vertex channel is absent or has no values. */
+function isEmptyChannel(value)
+{
+    return !value || value.length === 0;
 }
 
 function vertexCount(mesh, count)
@@ -348,9 +372,7 @@ export function isPacked(mesh, count)
     const n = vertexCount(mesh, count);
     if (!n) return false;
 
-    const empty = value => !value || value.length === 0;
-
-    return v.tangent.length / n === 4 && empty(v.normal) && empty(v.binormal);
+    return v.tangent.length / n === 4 && isEmptyChannel(v.normal) && isEmptyChannel(v.binormal);
 }
 
 /**
@@ -477,11 +499,7 @@ export function packFrames(normals, tangents, binormals)
             continue;
         }
 
-        const encoded = encodeFrame(tangent, binormal, normal);
-        packed[o] = encoded[0];
-        packed[o + 1] = encoded[1];
-        packed[o + 2] = encoded[2];
-        packed[o + 3] = encoded[3];
+        encodeFrameInto(packed, o, tangent, binormal, normal);
     }
 
     return packed;

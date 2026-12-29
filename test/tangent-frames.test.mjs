@@ -55,3 +55,35 @@ test("a packed mesh unpacks in place into normal, tangent and binormal channels"
     assert.equal(tangents.isPacked(mesh), false);
     assert.equal(tangents.unpackMesh(mesh), false);
 });
+
+test("packFrames packs each vertex as encodeFrame encodes it, and each call returns its own arrays", () =>
+{
+    const
+        normals = [ 0, 0, 2, 0, 0, -1, 0.6, 0, 0.8 ],
+        tangents3 = [ 3, 0, 0, 1, 0, 0, 0.8, 0, -0.6 ],
+        binormals = [ 0, 1, 0, 0, 1, 0, 0, 1, 0 ],
+        packed = tangents.packFrames(normals, tangents3, binormals);
+    assert.ok(Array.isArray(packed));
+    assert.equal(packed.length, 12);
+    for (let i = 0; i < 3; i++)
+    {
+        const
+            unit = v => { const l = Math.hypot(v[0], v[1], v[2]); return [ v[0] / l, v[1] / l, v[2] / l ]; },
+            at = values => unit(values.slice(i * 3, i * 3 + 3)),
+            expected = tangents.encodeFrame(at(tangents3), at(binormals), at(normals));
+        almostEqualArray(packed.slice(i * 4, i * 4 + 4), expected, 1e-15);
+    }
+
+    const first = tangents.encodeFrame([ 1, 0, 0 ], [ 0, 1, 0 ], [ 0, 0, 1 ]);
+    const kept = first.slice();
+    const second = tangents.encodeFrame([ 0, 1, 0 ], [ 0, 0, 1 ], [ 1, 0, 0 ]);
+    assert.ok(Array.isArray(first));
+    assert.notEqual(first, second);
+    assert.deepEqual(first, kept);
+
+    const a = tangents.decodeFrame(first), keptT = a.T.slice();
+    const b = tangents.decodeFrame(second);
+    assert.ok(Array.isArray(a.T) && Array.isArray(a.B) && Array.isArray(a.N));
+    assert.notEqual(a.T, b.T);
+    assert.deepEqual(a.T, keptT);
+});
