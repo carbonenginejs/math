@@ -45,7 +45,7 @@ export class TriPerlinNoise
      */
     _Seed(seed)
     {
-        const { TABLE_SIZE } = TriPerlinNoise;
+        const TABLE_SIZE = TriPerlinNoise.TABLE_SIZE;
         const randGen = random.mt19937(seed);
         for (let i = 0; i < TABLE_SIZE; ++i)
         {
@@ -61,7 +61,7 @@ export class TriPerlinNoise
      */
     Sample(x)
     {
-        const { TABLE_MASK } = TriPerlinNoise;
+        const TABLE_MASK = TriPerlinNoise.TABLE_MASK;
         const b0 = Math.floor(x) & TABLE_MASK;
         const b1 = (b0 + 1) & TABLE_MASK;
         const rx0 = x - Math.floor(x);

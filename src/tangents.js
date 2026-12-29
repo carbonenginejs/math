@@ -72,7 +72,7 @@ export function unpackTangents(normal, tangent, bitangent, compression, t)
  */
 function packTangentsQuaternion(out, normal, tangent, bitangent)
 {
-    const { vec3_0, mat4_0, quat_0 } = scratch;
+    const vec3_0 = scratch.vec3_0, mat4_0 = scratch.mat4_0, quat_0 = scratch.quat_0;
     Vector3.cross(vec3_0, tangent, bitangent);
     const flipNormal = Vector3.dot(normal, vec3_0) < 0.0;
     const sign = flipNormal ? -1.0 : 1.0;
@@ -142,7 +142,7 @@ function remap(x, oldMin, oldMax)
  */
 function packTangentsLegacy(out, normal, tangent, bitangent)
 {
-    const { angles, vec3_0 } = scratch;
+    const angles = scratch.angles, vec3_0 = scratch.vec3_0;
     angles[0] = Math.atan2(tangent[1], tangent[0]);
     angles[1] = Math.acos(Math.min(1.0, Math.max(-1.0, tangent[2])));
     angles[2] = Math.atan2(bitangent[1], bitangent[0]);
@@ -166,7 +166,7 @@ function packTangentsLegacy(out, normal, tangent, bitangent)
  */
 function unpackTangentsLegacy(normal, tangent, bitangent, t)
 {
-    const { angles } = scratch;
+    const angles = scratch.angles;
     for (let i = 0; i < 4; ++i)
     {
         angles[i] = f32(t[i] * XM_2PI) - XM_PI;

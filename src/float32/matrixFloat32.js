@@ -622,7 +622,14 @@ function lookAtMatrix(out, peye, pat, pup)
  */
 function transformationMatrixCentered(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
 {
-    const { mat4_0, mat4_1, mat4_2, mat4_3, mat4_4, mat4_5, mat4_6 } = scratch;
+    const
+        mat4_0 = scratch.mat4_0,
+        mat4_1 = scratch.mat4_1,
+        mat4_2 = scratch.mat4_2,
+        mat4_3 = scratch.mat4_3,
+        mat4_4 = scratch.mat4_4,
+        mat4_5 = scratch.mat4_5,
+        mat4_6 = scratch.mat4_6;
 
     let pscx = 0, pscy = 0, pscz = 0;
     if (scalingCenter)
@@ -749,7 +756,7 @@ function decompose(scaling, rotation, translation, m)
  */
 function transformCoords(outArray, outOffset, outStride, inArray, inOffset, inStride, count, m)
 {
-    const { vec3_0 } = scratch;
+    const vec3_0 = scratch.vec3_0;
     for (let i = 0; i < count; ++i)
     {
         const src = inOffset + i * inStride;
