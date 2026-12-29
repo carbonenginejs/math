@@ -223,16 +223,30 @@ export function transform(min, max, tf)
     const corners = scratch.corners;
     const minX = min[0], minY = min[1], minZ = min[2];
     const maxX = max[0], maxY = max[1], maxZ = max[2];
-    corners.set([
-        minX, minY, minZ,
-        minX, minY, maxZ,
-        maxX, minY, minZ,
-        maxX, minY, maxZ,
-        maxX, maxY, maxZ,
-        maxX, maxY, minZ,
-        minX, maxY, maxZ,
-        minX, maxY, minZ
-    ]);
+    corners[0] = minX;
+    corners[1] = minY;
+    corners[2] = minZ;
+    corners[3] = minX;
+    corners[4] = minY;
+    corners[5] = maxZ;
+    corners[6] = maxX;
+    corners[7] = minY;
+    corners[8] = minZ;
+    corners[9] = maxX;
+    corners[10] = minY;
+    corners[11] = maxZ;
+    corners[12] = maxX;
+    corners[13] = maxY;
+    corners[14] = maxZ;
+    corners[15] = maxX;
+    corners[16] = maxY;
+    corners[17] = minZ;
+    corners[18] = minX;
+    corners[19] = maxY;
+    corners[20] = maxZ;
+    corners[21] = minX;
+    corners[22] = maxY;
+    corners[23] = minZ;
     // TransformCoords( corners, tf ), the fixed-array overload, through the library's
     // strided form
     Matrix.transformCoords(corners, 0, 3, corners, 0, 3, 8, tf);
@@ -353,7 +367,7 @@ export function intersectOrientedBoxAxisAlignedBox(centerA, extentsA, orientatio
 /**
  * Carbon: IntersectOrientedBoxOrientedBox (BoundingBox.cpp:330-535)
  * Separating-axis test over the 15 candidate axes, DirectXMath's oriented-box test.
- * Lanes are ported one per float; XMVectorPermute indices 0-3 pick from the first
+ * Lanes are ported one per float, in scalars; XMVectorPermute indices 0-3 pick from the first
  * vector, 4-7 from the second. Not ported: the debug asserts that both orientations are
  * unit quaternions (BoundingBox.cpp:343-344), compiled out of release builds.
  * @param {Float32Array} centerA
@@ -384,131 +398,175 @@ export function intersectOrientedBoxOrientedBox(centerA, extentsA, orientationA,
     Quaternion.multiply(s.quat_1, orientationA, s.quat_1);
     Quaternion.conjugate(s.quat_2, orientationA);
     Quaternion.multiply(s.quat_1, s.quat_1, s.quat_2);
-    const t = s.t;
-    t[0] = s.quat_1[0];
-    t[1] = s.quat_1[1];
-    t[2] = s.quat_1[2];
-    t[3] = 0.0;
+    const tx = s.quat_1[0], ty = s.quat_1[1], tz = s.quat_1[2];
+    const hAx = f32(extentsA[0]), hAy = f32(extentsA[1]), hAz = f32(extentsA[2]);
+    const hBx = f32(extentsB[0]), hBy = f32(extentsB[1]), hBz = f32(extentsB[2]);
 
-    const hA = s.hA, hB = s.hB;
-    hA.set(extentsA.subarray(0, 3));
-    hA[3] = 0.0;
-    hB.set(extentsB.subarray(0, 3));
-    hB[3] = 0.0;
-
-    // Rows R0X..R2X and columns RX0..RX2 of R (w lanes are 0), and their absolute values
+    // R's elements, row then column, and their absolute values. Row i of R is Carbon's RiX, column j its RXj; lane w
+    // of each is the matrix's fourth column or row, which the permutes below move into the dot products.
     const R = s.mat4_0;
-    const rows = s.rows, cols = s.cols, absRows = s.absRows, absCols = s.absCols;
-    for (let r = 0; r < 3; ++r)
-    {
-        for (let c = 0; c < 4; ++c)
-        {
-            rows[r][c] = R[r * 4 + c];
-            cols[r][c] = R[c * 4 + r];
-        }
-        for (let c = 0; c < 4; ++c)
-        {
-            absRows[r][c] = Math.abs(rows[r][c]);
-            absCols[r][c] = Math.abs(cols[r][c]);
-        }
-    }
+    const
+        r00 = R[0],
+        r01 = R[1],
+        r02 = R[2],
+        r03 = R[3],
+        r10 = R[4],
+        r11 = R[5],
+        r12 = R[6],
+        r13 = R[7],
+        r20 = R[8],
+        r21 = R[9],
+        r22 = R[10],
+        r23 = R[11],
+        r30 = R[12],
+        r31 = R[13],
+        r32 = R[14];
+    const
+        a00 = Math.abs(r00),
+        a01 = Math.abs(r01),
+        a02 = Math.abs(r02),
+        a03 = Math.abs(r03),
+        a10 = Math.abs(r10),
+        a11 = Math.abs(r11),
+        a12 = Math.abs(r12),
+        a13 = Math.abs(r13),
+        a20 = Math.abs(r20),
+        a21 = Math.abs(r21),
+        a22 = Math.abs(r22),
+        a23 = Math.abs(r23),
+        a30 = Math.abs(r30),
+        a31 = Math.abs(r31),
+        a32 = Math.abs(r32);
 
-    // Carbon ORs all 15 lane results without an early out; the answer is the same
-    let noIntersection = false;
+    // Each axis is XMVectorGreater( XMVectorAbs( d ), d_A + d_B ), with XMVector3Dot as (x * x' + y * y') + z * z'
+    // in float and each XMVectorPermute written as the lanes it selects. Carbon ORs all 15 lane results without an
+    // early out; returning at the first separating axis gives the same answer.
+    let d, dA, dB;
 
-    // l = a(u), a(v), a(w)
-    for (let i = 0; i < 3; ++i)
+    // l = a(u)
+    d = tx;
+    dA = hAx;
+    dB = f32(f32(f32(hBx * a00) + f32(hBy * a01)) + f32(hBz * a02));
+    if (Math.abs(d) > f32(dA + dB))
     {
-        noIntersection = separates(t[i], hA[i], dot3(hB, absRows[i])) || noIntersection;
+        return false;
     }
-    // l = b(u), b(v), b(w)
-    for (let i = 0; i < 3; ++i)
+    // l = a(v)
+    d = ty;
+    dA = hAy;
+    dB = f32(f32(f32(hBx * a10) + f32(hBy * a11)) + f32(hBz * a12));
+    if (Math.abs(d) > f32(dA + dB))
     {
-        noIntersection = separates(dot3(t, cols[i]), dot3(hA, absCols[i]), hB[i]) || noIntersection;
+        return false;
     }
-    // l = a(u|v|w) x b(u|v|w)
-    for (let i = 0; i < CROSS_AXES.length; i++)
+    // l = a(w)
+    d = tz;
+    dA = hAz;
+    dB = f32(f32(f32(hBx * a20) + f32(hBy * a21)) + f32(hBz * a22));
+    if (Math.abs(d) > f32(dA + dB))
     {
-        const axes = CROSS_AXES[i];
-        noIntersection = crossAxisSeparates(axes[0], axes[1], axes[2], axes[3], axes[4]) || noIntersection;
+        return false;
+    }
+    // l = b(u)
+    d = f32(f32(f32(tx * r00) + f32(ty * r10)) + f32(tz * r20));
+    dA = f32(f32(f32(hAx * a00) + f32(hAy * a10)) + f32(hAz * a20));
+    dB = hBx;
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = b(v)
+    d = f32(f32(f32(tx * r01) + f32(ty * r11)) + f32(tz * r21));
+    dA = f32(f32(f32(hAx * a01) + f32(hAy * a11)) + f32(hAz * a21));
+    dB = hBy;
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = b(w)
+    d = f32(f32(f32(tx * r02) + f32(ty * r12)) + f32(tz * r22));
+    dA = f32(f32(f32(hAx * a02) + f32(hAy * a12)) + f32(hAz * a22));
+    dB = hBz;
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(u) x b(u): Permute0W1Z0Y0X( RX0, -RX0 ), PermuteWZYX( ARX0 ), PermuteWZYX( AR0X )
+    d = f32(f32(f32(tx * r30) + f32(ty * -r20)) + f32(tz * r10));
+    dA = f32(f32(f32(hAx * a30) + f32(hAy * a20)) + f32(hAz * a10));
+    dB = f32(f32(f32(hBx * a03) + f32(hBy * a02)) + f32(hBz * a01));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(u) x b(v): Permute0W1Z0Y0X( RX1, -RX1 ), PermuteWZYX( ARX1 ), PermuteZWXY( AR0X )
+    d = f32(f32(f32(tx * r31) + f32(ty * -r21)) + f32(tz * r11));
+    dA = f32(f32(f32(hAx * a31) + f32(hAy * a21)) + f32(hAz * a11));
+    dB = f32(f32(f32(hBx * a02) + f32(hBy * a03)) + f32(hBz * a00));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(u) x b(w): Permute0W1Z0Y0X( RX2, -RX2 ), PermuteWZYX( ARX2 ), PermuteYXWZ( AR0X )
+    d = f32(f32(f32(tx * r32) + f32(ty * -r22)) + f32(tz * r12));
+    dA = f32(f32(f32(hAx * a32) + f32(hAy * a22)) + f32(hAz * a12));
+    dB = f32(f32(f32(hBx * a01) + f32(hBy * a00)) + f32(hBz * a03));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(v) x b(u): Permute0Z0W1X0Y( RX0, -RX0 ), PermuteZWXY( ARX0 ), PermuteWZYX( AR1X )
+    d = f32(f32(f32(tx * r20) + f32(ty * r30)) + f32(tz * -r00));
+    dA = f32(f32(f32(hAx * a20) + f32(hAy * a30)) + f32(hAz * a00));
+    dB = f32(f32(f32(hBx * a13) + f32(hBy * a12)) + f32(hBz * a11));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(v) x b(v): Permute0Z0W1X0Y( RX1, -RX1 ), PermuteZWXY( ARX1 ), PermuteZWXY( AR1X )
+    d = f32(f32(f32(tx * r21) + f32(ty * r31)) + f32(tz * -r01));
+    dA = f32(f32(f32(hAx * a21) + f32(hAy * a31)) + f32(hAz * a01));
+    dB = f32(f32(f32(hBx * a12) + f32(hBy * a13)) + f32(hBz * a10));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(v) x b(w): Permute0Z0W1X0Y( RX2, -RX2 ), PermuteZWXY( ARX2 ), PermuteYXWZ( AR1X )
+    d = f32(f32(f32(tx * r22) + f32(ty * r32)) + f32(tz * -r02));
+    dA = f32(f32(f32(hAx * a22) + f32(hAy * a32)) + f32(hAz * a02));
+    dB = f32(f32(f32(hBx * a11) + f32(hBy * a10)) + f32(hBz * a13));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(w) x b(u): Permute1Y0X0W0Z( RX0, -RX0 ), PermuteYXWZ( ARX0 ), PermuteWZYX( AR2X )
+    d = f32(f32(f32(tx * -r10) + f32(ty * r00)) + f32(tz * r30));
+    dA = f32(f32(f32(hAx * a10) + f32(hAy * a00)) + f32(hAz * a30));
+    dB = f32(f32(f32(hBx * a23) + f32(hBy * a22)) + f32(hBz * a21));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(w) x b(v): Permute1Y0X0W0Z( RX1, -RX1 ), PermuteYXWZ( ARX1 ), PermuteZWXY( AR2X )
+    d = f32(f32(f32(tx * -r11) + f32(ty * r01)) + f32(tz * r31));
+    dA = f32(f32(f32(hAx * a11) + f32(hAy * a01)) + f32(hAz * a31));
+    dB = f32(f32(f32(hBx * a22) + f32(hBy * a23)) + f32(hBz * a20));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
+    }
+    // l = a(w) x b(w): Permute1Y0X0W0Z( RX2, -RX2 ), PermuteYXWZ( ARX2 ), PermuteYXWZ( AR2X )
+    d = f32(f32(f32(tx * -r12) + f32(ty * r02)) + f32(tz * r32));
+    dA = f32(f32(f32(hAx * a12) + f32(hAy * a02)) + f32(hAz * a32));
+    dB = f32(f32(f32(hBx * a21) + f32(hBy * a20)) + f32(hBz * a23));
+    if (Math.abs(d) > f32(dA + dB))
+    {
+        return false;
     }
 
     // No separating axis found, boxes must intersect.
-    return !noIntersection;
+    return true;
 } // BoundingBox.cpp:330
-
-/** XMVectorGreater( XMVectorAbs( d ), d_A + d_B ) for one axis */
-function separates(d, dA, dB)
-{
-    return Math.abs(d) > f32(dA + dB);
-}
-
-/** One edge-cross axis, BoundingBox.cpp:452-531, reading the rows/columns in scratch */
-function crossAxisSeparates(col, crossPermute, absColPermute, absRow, absRowPermute)
-{
-    const
-        cols = scratch.cols,
-        absCols = scratch.absCols,
-        absRows = scratch.absRows,
-        neg = scratch.neg,
-        p0 = scratch.p0,
-        p1 = scratch.p1,
-        p2 = scratch.p2,
-        t = scratch.t,
-        hA = scratch.hA,
-        hB = scratch.hB;
-    for (let c = 0; c < 4; ++c)
-    {
-        neg[c] = -cols[col][c];
-    }
-    permute(p0, cols[col], neg, crossPermute);
-    permute(p1, absCols[col], absCols[col], absColPermute);
-    permute(p2, absRows[absRow], absRows[absRow], absRowPermute);
-    return separates(dot3(t, p0), dot3(hA, p1), dot3(hB, p2));
-}
-
-// XMVectorPermute selectors from BoundingBox.cpp:332-337 (XM_PERMUTE_0X = 0 .. XM_PERMUTE_1W = 7)
-const PERMUTE_0W1Z0Y0X = [ 3, 6, 1, 0 ];
-
-const PERMUTE_0Z0W1X0Y = [ 2, 3, 4, 1 ];
-
-const PERMUTE_1Y0X0W0Z = [ 5, 0, 3, 2 ];
-
-const PERMUTE_WZYX = [ 3, 2, 1, 0 ];
-
-const PERMUTE_ZWXY = [ 2, 3, 0, 1 ];
-
-const PERMUTE_YXWZ = [ 1, 0, 3, 2 ];
-
-/** The nine a(i) x b(j) axes in Carbon's order: [ column j, cross, |column| and |row i| selectors ] */
-const CROSS_AXES = [
-    [ 0, PERMUTE_0W1Z0Y0X, PERMUTE_WZYX, 0, PERMUTE_WZYX ],
-    [ 1, PERMUTE_0W1Z0Y0X, PERMUTE_WZYX, 0, PERMUTE_ZWXY ],
-    [ 2, PERMUTE_0W1Z0Y0X, PERMUTE_WZYX, 0, PERMUTE_YXWZ ],
-    [ 0, PERMUTE_0Z0W1X0Y, PERMUTE_ZWXY, 1, PERMUTE_WZYX ],
-    [ 1, PERMUTE_0Z0W1X0Y, PERMUTE_ZWXY, 1, PERMUTE_ZWXY ],
-    [ 2, PERMUTE_0Z0W1X0Y, PERMUTE_ZWXY, 1, PERMUTE_YXWZ ],
-    [ 0, PERMUTE_1Y0X0W0Z, PERMUTE_YXWZ, 2, PERMUTE_WZYX ],
-    [ 1, PERMUTE_1Y0X0W0Z, PERMUTE_YXWZ, 2, PERMUTE_ZWXY ],
-    [ 2, PERMUTE_1Y0X0W0Z, PERMUTE_YXWZ, 2, PERMUTE_YXWZ ]
-];
-
-/** XMVectorPermute( v1, v2, selector ): lane i takes v1[s] for s < 4, else v2[s - 4] */
-function permute(out, v1, v2, selector)
-{
-    for (let i = 0; i < 4; ++i)
-    {
-        const index = selector[i];
-        out[i] = index < 4 ? v1[index] : v2[index - 4];
-    }
-    return out;
-}
-
-/** XMVector3Dot lane: (x * x' + y * y') + z * z' in float */
-function dot3(a, b)
-{
-    return f32(f32(f32(a[0] * b[0]) + f32(a[1] * b[1])) + f32(a[2] * b[2]));
-}
 
 /**
  * Carbon: IntersectTriangleOrientedBox( const Vector3* triangleVertices, invOrientedBox ) (BoundingBox.cpp:537-557)
@@ -545,10 +603,24 @@ function separatedByBoxFace(v)
 
 /**
  * Carbon: AxisTest (BoundingBox.cpp:602-612, anonymous namespace)
+ * Adapted: Carbon passes four floats, (e[ia], -e[ib], |e[ia]|, |e[ib]|) or with the first two negated. This takes
+ * the edge, the two components and the negation, so that no float crosses the call: a float argument to a
+ * function that is not inlined is allocated on the heap.
+ * @param {Float32Array} e - the triangle edge
+ * @param {number} ia - the component of e that gives a and fa
+ * @param {number} ib - the component of e that gives b and fb
+ * @param {boolean} negate - false for (e[ia], -e[ib]), true for (-e[ia], e[ib])
+ * @param {Float32Array} v - the triangle's nine floats
+ * @param {number} i0 - first vertex
+ * @param {number} i1 - second vertex
+ * @param {number} axis0
+ * @param {number} axis1
  * @returns {boolean} false if a separating plane was found
  */
-function axisTest(a, b, fa, fb, v, i0, i1, axis0, axis1)
+function axisTest(e, ia, ib, negate, v, i0, i1, axis0, axis1)
 {
+    const a = negate ? -e[ia] : e[ia], b = negate ? e[ib] : -e[ib];
+    const fa = Math.abs(e[ia]), fb = Math.abs(e[ib]);
     let p0 = f32(a * v[i0 * 3 + axis0] + b * v[i0 * 3 + axis1]);
     let p2 = f32(a * v[i1 * 3 + axis0] + b * v[i1 * 3 + axis1]);
     if (p2 < p0)
@@ -583,11 +655,17 @@ export function intersectTriangleOrientedBoxVertices(v0, v1, v2, invOrientedBox)
         vmin = scratch.vmin,
         vmax = scratch.vmax;
     Matrix.transformCoord(vec3_0, v0, invOrientedBox);
-    triangle.set(vec3_0, 0);
+    triangle[0] = vec3_0[0];
+    triangle[1] = vec3_0[1];
+    triangle[2] = vec3_0[2];
     Matrix.transformCoord(vec3_0, v1, invOrientedBox);
-    triangle.set(vec3_0, 3);
+    triangle[3] = vec3_0[0];
+    triangle[4] = vec3_0[1];
+    triangle[5] = vec3_0[2];
     Matrix.transformCoord(vec3_0, v2, invOrientedBox);
-    triangle.set(vec3_0, 6);
+    triangle[6] = vec3_0[0];
+    triangle[7] = vec3_0[1];
+    triangle[8] = vec3_0[2];
     const v = triangle;
 
     if (separatedByBoxFace(v))
@@ -627,24 +705,18 @@ export function intersectTriangleOrientedBoxVertices(v0, v1, v2, invOrientedBox)
     }
 
     // 9 more separating plane checks for cross products between triangle edges and box sides
-    let fex = Math.abs(e0[0]), fey = Math.abs(e0[1]), fez = Math.abs(e0[2]);
-    if (!axisTest(e0[2], -e0[1], fez, fey, v, 0, 2, 1, 2)) return false;
-    if (!axisTest(-e0[2], e0[0], fez, fex, v, 0, 2, 0, 2)) return false;
-    if (!axisTest(e0[1], -e0[0], fey, fex, v, 1, 2, 0, 1)) return false;
+    // AxisTest( e.z, -e.y, fez, fey, ... ), AxisTest( -e.z, e.x, fez, fex, ... ), AxisTest( e.y, -e.x, fey, fex, ... )
+    if (!axisTest(e0, 2, 1, false, v, 0, 2, 1, 2)) return false;
+    if (!axisTest(e0, 2, 0, true, v, 0, 2, 0, 2)) return false;
+    if (!axisTest(e0, 1, 0, false, v, 1, 2, 0, 1)) return false;
 
-    fex = Math.abs(e1[0]);
-    fey = Math.abs(e1[1]);
-    fez = Math.abs(e1[2]);
-    if (!axisTest(e1[2], -e1[1], fez, fey, v, 0, 2, 1, 2)) return false;
-    if (!axisTest(-e1[2], e1[0], fez, fex, v, 0, 2, 0, 2)) return false;
-    if (!axisTest(e1[1], -e1[0], fey, fex, v, 0, 1, 0, 1)) return false;
+    if (!axisTest(e1, 2, 1, false, v, 0, 2, 1, 2)) return false;
+    if (!axisTest(e1, 2, 0, true, v, 0, 2, 0, 2)) return false;
+    if (!axisTest(e1, 1, 0, false, v, 0, 1, 0, 1)) return false;
 
-    fex = Math.abs(e2[0]);
-    fey = Math.abs(e2[1]);
-    fez = Math.abs(e2[2]);
-    if (!axisTest(e2[2], -e2[1], fez, fey, v, 0, 1, 1, 2)) return false;
-    if (!axisTest(-e2[2], e2[0], fez, fex, v, 0, 1, 0, 2)) return false;
-    if (!axisTest(e2[1], -e2[0], fey, fex, v, 1, 2, 0, 1)) return false;
+    if (!axisTest(e2, 2, 1, false, v, 0, 1, 1, 2)) return false;
+    if (!axisTest(e2, 2, 0, true, v, 0, 1, 0, 2)) return false;
+    if (!axisTest(e2, 1, 0, false, v, 1, 2, 0, 1)) return false;
 
     return true;
 } // BoundingBox.cpp:626
@@ -767,7 +839,10 @@ export function createItemSetBoxes(staticBounds, boneBounds, skinned, items)
 export function getItemSetBox(out, staticBounds, boneBounds, bones, boneCount)
 {
     const boneTF = scratch.boneTF, bone = scratch.bone, boxAabb = scratch.boxAabb;
-    out.set(staticBounds.subarray(0, 6));
+    for (let i = 0; i < 6; ++i)
+    {
+        out[i] = staticBounds[i];
+    }
     for (let b = 0; b < boneBounds.length; b++)
     {
         const boneIndex = boneBounds[b][0], box = boneBounds[b][1];
@@ -779,7 +854,10 @@ export function getItemSetBox(out, staticBounds, boneBounds, bones, boneCount)
                 bone[i] = bones[boneIndex * 12 + i];
             }
             Matrix.copyFrom3x4(boneTF, bone);
-            boxAabb.set(box.subarray(0, 6));
+            for (let i = 0; i < 6; ++i)
+            {
+                boxAabb[i] = box[i];
+            }
             AxisAlignedBox.transform(boxAabb, boxAabb, boneTF);
             AxisAlignedBox.includeBox(out, boxAabb);
         }
@@ -803,17 +881,6 @@ const scratch = {
     quat_1: new Float32Array(4),
     quat_2: new Float32Array(4),
     mat4_0: new Float32Array(16),
-    t: new Float32Array(4),
-    hA: new Float32Array(4),
-    hB: new Float32Array(4),
-    rows: [ new Float32Array(4), new Float32Array(4), new Float32Array(4) ],
-    cols: [ new Float32Array(4), new Float32Array(4), new Float32Array(4) ],
-    absRows: [ new Float32Array(4), new Float32Array(4), new Float32Array(4) ],
-    absCols: [ new Float32Array(4), new Float32Array(4), new Float32Array(4) ],
-    neg: new Float32Array(4),
-    p0: new Float32Array(4),
-    p1: new Float32Array(4),
-    p2: new Float32Array(4),
     triangle: new Float32Array(9),
     e0: new Float32Array(3),
     e1: new Float32Array(3),

@@ -138,6 +138,17 @@ describe("boundingBox", () =>
         assert.strictEqual(boundingBox.intersectOrientedBoxAxisAlignedBox(v3(0, 0, 0), extents, q, v3(1.3, 0.9, -0.05), v3(1.4, 1.0, 0.05)), false);
     });
 
+    test("two oriented boxes that only an edge-cross axis separates do not intersect", () =>
+    {
+        // The six face axes overlap by 0.31 or more; an edge-cross axis separates the boxes by 1.05
+        const qA = Quaternion.normalize(new Float32Array(4), v4(-0.6433, 0.6507, -0.2486, 0.3178));
+        const qB = Quaternion.normalize(new Float32Array(4), v4(0.8159, -0.1197, 0.3115, -0.4723));
+        const extentsA = v3(1.28, 2.19, 2.03), extentsB = v3(0.48, 0.5, 1.75), centerB = v3(-2.92, 2.05, 2.22);
+        assert.strictEqual(boundingBox.intersectOrientedBoxOrientedBox(v3(0, 0, 0), extentsA, qA, centerB, extentsB, qB), false);
+        // moved half way to A along the same line, the boxes overlap
+        assert.strictEqual(boundingBox.intersectOrientedBoxOrientedBox(v3(0, 0, 0), extentsA, qA, v3(-1.46, 1.025, 1.11), extentsB, qB), true);
+    });
+
     test("triangle tests: the quick test passes a triangle the full test rejects", () =>
     {
         const identity = Matrix.identity(new Float32Array(16));
