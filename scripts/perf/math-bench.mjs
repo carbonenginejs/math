@@ -14,6 +14,9 @@
 //                         the reverse), to show what sharing one function between the two costs
 //   --verify              check the inputs instead of timing: reads or writes past an array's end, NaN results,
 //                         outputs left untouched and tests that return false
+//   --only                run nothing but the FILTER's functions, checksums included: what a function costs when no
+//                         other caller has fed it or its callees another element type. The total checksum then
+//                         covers those functions alone.
 //   --sort                print slowest first
 //
 // The checksum is taken first, for every function in one fixed order, with exact inputs: it does not depend on RUNS,
@@ -32,6 +35,7 @@ const flag = name => argv.includes(name);
 const option = name => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
 const SAVE = option("--save"), COMPARE = option("--compare");
 const ALLOCS = flag("--allocs"), POLY = flag("--poly"), VERIFY = flag("--verify"), SORT = flag("--sort");
+const ONLY = flag("--only") && FILTER !== null;
 
 const src = "../../src/";
 const math = await import(src + "index.js");
@@ -565,6 +569,11 @@ function hashValue(hash, value, depth = 0)
 
 for (const spec of specs)
 {
+    if (ONLY && !FILTER.test(spec.name))
+    {
+        spec.checksum = "not run";
+        continue;
+    }
     const hash = createHash("sha256");
     let result;
     try
