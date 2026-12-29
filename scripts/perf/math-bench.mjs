@@ -448,7 +448,7 @@ function addAll(group, holder, map)
 {
     for (const key of Object.getOwnPropertyNames(holder))
     {
-        if (key === "length" || key === "name" || key === "prototype") continue;
+        if (key === "prototype") continue;
         const value = Object.getOwnPropertyDescriptor(holder, key).value;
         if (typeof value === "function") add(group, key, value, map);
         else if (value && typeof value === "object" && !ArrayBuffer.isView(value) && !Array.isArray(value) &&
