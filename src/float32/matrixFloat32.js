@@ -64,6 +64,19 @@ function multiply(out, a, b)
  */
 function determinant(m)
 {
+    determinantInto(m);
+    return determinantOut[0];
+}
+
+/**
+ * Carbon: Determinant (math/include/Matrix_inline.h:505-520)
+ * `determinant`'s arithmetic, with the result left in `determinantOut`. It is not returned: this function is too
+ * long for the engine to inline, and a double handed back by a call that is not inlined is put on the heap.
+ * @param {Float32Array} m Matrix.
+ * @returns {void}
+ */
+function determinantInto(m)
+{
     const f = Math.fround;
     const a0 = f(f(m[0] * m[5]) - f(m[1] * m[4]));
     const a1 = f(f(m[0] * m[6]) - f(m[2] * m[4]));
@@ -77,7 +90,7 @@ function determinant(m)
     const b3 = f(f(m[9] * m[14]) - f(m[10] * m[13]));
     const b4 = f(f(m[9] * m[15]) - f(m[11] * m[13]));
     const b5 = f(f(m[10] * m[15]) - f(m[11] * m[14]));
-    return f(f(f(f(f(f(a0 * b5) - f(a1 * b4)) + f(a2 * b3)) + f(a3 * b2)) - f(a4 * b1)) + f(a5 * b0));
+    determinantOut[0] = f(f(f(f(f(f(a0 * b5) - f(a1 * b4)) + f(a2 * b3)) + f(a3 * b2)) - f(a4 * b1)) + f(a5 * b0));
 }
 
 /**
@@ -85,32 +98,35 @@ function determinant(m)
  * Unrolls row gathers and Cross (math/include/Vector4_inline.h:186-193).
  * Rounds the determinant reciprocal, cross expressions and returned matrix components.
  * All inputs are cached before output writes, including the singular-copy path.
+ * The determinant is left in `determinantOut`, standing in for Carbon's `float& det` (Matrix.h:111): it is neither
+ * passed in nor returned as a number, since a double that crosses a call that is not inlined is put on the heap.
  * @param {Float32Array} out Receiving matrix.
  * @param {Float32Array} m Input matrix.
- * @param {number} [det] Optional precomputed float32 determinant.
+ * @param {boolean} copySingular What a zero determinant does: true copies m to out (Matrix.cpp:13-16), false leaves
+ * out untouched (Matrix.cpp:54-57). A NaN determinant follows the donor arithmetic path.
  * @returns {Float32Array} out
  */
-function inverseInto(out, m, det)
+function inverseInto(out, m, copySingular)
 {
-    // Inline the donor determinant when no scalar return is needed.
-    if (det === undefined)
-    {
-        const f = Math.fround;
-        const a0 = f(f(m[0] * m[5]) - f(m[1] * m[4]));
-        const a1 = f(f(m[0] * m[6]) - f(m[2] * m[4]));
-        const a2 = f(f(m[0] * m[7]) - f(m[3] * m[4]));
-        const a3 = f(f(m[1] * m[6]) - f(m[2] * m[5]));
-        const a4 = f(f(m[1] * m[7]) - f(m[3] * m[5]));
-        const a5 = f(f(m[2] * m[7]) - f(m[3] * m[6]));
-        const b0 = f(f(m[8] * m[13]) - f(m[9] * m[12]));
-        const b1 = f(f(m[8] * m[14]) - f(m[10] * m[12]));
-        const b2 = f(f(m[8] * m[15]) - f(m[11] * m[12]));
-        const b3 = f(f(m[9] * m[14]) - f(m[10] * m[13]));
-        const b4 = f(f(m[9] * m[15]) - f(m[11] * m[13]));
-        const b5 = f(f(m[10] * m[15]) - f(m[11] * m[14]));
-        det = f(f(f(f(f(f(a0 * b5) - f(a1 * b4)) + f(a2 * b3)) + f(a3 * b2)) - f(a4 * b1)) + f(a5 * b0));
-    }
     const f = Math.fround;
+    // The donor determinant, written out: a call to determinantInto would not be inlined.
+    const a0 = f(f(m[0] * m[5]) - f(m[1] * m[4]));
+    const a1 = f(f(m[0] * m[6]) - f(m[2] * m[4]));
+    const a2 = f(f(m[0] * m[7]) - f(m[3] * m[4]));
+    const a3 = f(f(m[1] * m[6]) - f(m[2] * m[5]));
+    const a4 = f(f(m[1] * m[7]) - f(m[3] * m[5]));
+    const a5 = f(f(m[2] * m[7]) - f(m[3] * m[6]));
+    const b0 = f(f(m[8] * m[13]) - f(m[9] * m[12]));
+    const b1 = f(f(m[8] * m[14]) - f(m[10] * m[12]));
+    const b2 = f(f(m[8] * m[15]) - f(m[11] * m[12]));
+    const b3 = f(f(m[9] * m[14]) - f(m[10] * m[13]));
+    const b4 = f(f(m[9] * m[15]) - f(m[11] * m[13]));
+    const b5 = f(f(m[10] * m[15]) - f(m[11] * m[14]));
+    const det = determinantOut[0] = f(f(f(f(f(f(a0 * b5) - f(a1 * b4)) + f(a2 * b3)) + f(a3 * b2)) - f(a4 * b1)) + f(a5 * b0));
+    if (det === 0 && !copySingular)
+    {
+        return out;
+    }
     const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3];
     const m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7];
     const m8 = m[8], m9 = m[9], m10 = m[10], m11 = m[11];
@@ -160,7 +176,7 @@ function inverseInto(out, m, det)
  */
 function invert(out, m)
 {
-    return inverseInto(out, m);
+    return inverseInto(out, m, true);
 }
 
 /**
@@ -173,12 +189,8 @@ function invert(out, m)
  */
 function inverseDet(out, m)
 {
-    const det = determinant(m);
-    if (det !== 0)
-    {
-        inverseInto(out, m, det);
-    }
-    return det;
+    inverseInto(out, m, false);
+    return determinantOut[0];
 }
 
 /**
@@ -545,29 +557,30 @@ function orthoZO(out, l, r, b, t, zn, zf)
  */
 function orthoNormalBasisZ(out, z)
 {
-    const vec3_0 = v3Normalize(scratch.vec3_0, z[0], z[1], z[2]);
+    const vec3_0 = scratch.vec3_0, vec3_1 = scratch.vec3_1;
+    vec3_0[0] = z[0];
+    vec3_0[1] = z[1];
+    vec3_0[2] = z[2];
+    vector3Float32.normalize(vec3_0, vec3_0);
+    // IdentityMatrix leaves GetX() at ( 1, 0, 0 )
     Matrix.identity(out);
     out[8] = vec3_0[0];
     out[9] = vec3_0[1];
     out[10] = vec3_0[2];
-    let xx, xy, xz;
     if (Math.abs(out[8]) > Math.fround(0.99))
     {
-        xx = 0; xy = 1; xz = 0;
+        out[0] = 0;
+        out[1] = 1;
+        out[2] = 0;
     }
-    else
-    {
-        xx = 1; xy = 0; xz = 0;
-    }
-    const vec3_1 = v3Cross(scratch.vec3_1, xx, xy, xz, out[8], out[9], out[10]);
-    const vec3_2 = v3Normalize(scratch.vec3_2, vec3_1[0], vec3_1[1], vec3_1[2]);
-    out[4] = vec3_2[0];
-    out[5] = vec3_2[1];
-    out[6] = vec3_2[2];
-    const vec3_3 = v3Cross(scratch.vec3_3, out[4], out[5], out[6], out[8], out[9], out[10]);
-    out[0] = vec3_3[0];
-    out[1] = vec3_3[1];
-    out[2] = vec3_3[2];
+    // out.GetY() = Normalize( Cross( out.GetX(), out.GetZ() ) )
+    v3CrossAt(vec3_1, 0, out, 0, out, 8);
+    vector3Float32.normalize(vec3_1, vec3_1);
+    out[4] = vec3_1[0];
+    out[5] = vec3_1[1];
+    out[6] = vec3_1[2];
+    // out.GetX() = Cross( out.GetY(), out.GetZ() )
+    v3CrossAt(out, 0, out, 4, out, 8);
     return out;
 }
 
@@ -583,12 +596,17 @@ function orthoNormalBasisZ(out, z)
 function lookAt(out, peye, pat, pup)
 {
     const ex = peye[0], ey = peye[1], ez = peye[2];
-    const vec2x = Math.fround(pat[0] - ex), vec2y = Math.fround(pat[1] - ey), vec2z = Math.fround(pat[2] - ez);
-    const vec3_0 = v3Normalize(scratch.vec3_0, vec2x, vec2y, vec2z);
-    const vec3_1 = v3Cross(scratch.vec3_1, pup[0], pup[1], pup[2], vec3_0[0], vec3_0[1], vec3_0[2]);
-    const vec3_2 = v3Cross(scratch.vec3_2, vec3_0[0], vec3_0[1], vec3_0[2], vec3_1[0], vec3_1[1], vec3_1[2]);
-    const vec3_3 = v3Normalize(scratch.vec3_3, vec3_1[0], vec3_1[1], vec3_1[2]);
-    const vec3_4 = v3Normalize(scratch.vec3_4, vec3_2[0], vec3_2[1], vec3_2[2]);
+    const vec3_0 = scratch.vec3_0, vec3_1 = scratch.vec3_1, vec3_2 = scratch.vec3_2, vec3_3 = scratch.vec3_3,
+        vec3_4 = scratch.vec3_4;
+    // vec2 = pat - peye; vec = Normalize( vec2 )
+    vec3_0[0] = pat[0] - ex;
+    vec3_0[1] = pat[1] - ey;
+    vec3_0[2] = pat[2] - ez;
+    vector3Float32.normalize(vec3_0, vec3_0);
+    v3CrossAt(vec3_1, 0, pup, 0, vec3_0, 0);
+    v3CrossAt(vec3_2, 0, vec3_0, 0, vec3_1, 0);
+    vector3Float32.normalize(vec3_3, vec3_1);
+    vector3Float32.normalize(vec3_4, vec3_2);
     out[0] = -vec3_3[0];
     out[4] = -vec3_3[1];
     out[8] = -vec3_3[2];
@@ -804,39 +822,26 @@ function v3Length(x, y, z)
 }
 
 /**
- * Carbon: Normalize (math/include/Vector3_inline.h:181-192)
- * Stores the input vector before invoking the native rounded normalization.
- * @param {Float32Array} out Receiving vector.
- * @param {number} x X component.
- * @param {number} y Y component.
- * @param {number} z Z component.
- * @returns {Float32Array} out
- */
-function v3Normalize(out, x, y, z)
-{
-    out[0] = x; out[1] = y; out[2] = z;
-    return vector3Float32.normalize(out, out);
-}
-
-/**
  * Carbon: Cross (math/include/Vector3_inline.h:195-199)
- * Rounds each product before subtraction.
- * @param {Float32Array} out Receiving vector.
- * @param {number} ax First X.
- * @param {number} ay First Y.
- * @param {number} az First Z.
- * @param {number} bx Second X.
- * @param {number} by Second Y.
- * @param {number} bz Second Z.
- * @returns {Float32Array} out
+ * Cross product of three floats of a at ao and three of b at bo, into three floats of out at o, each product rounded
+ * before the subtraction. Both inputs are read before out is written, so out may be either. The vectors come as
+ * arrays and offsets, not as six numbers: a double handed to a call that is not inlined is put on the heap.
+ * @param {Float32Array} out Receiving storage.
+ * @param {number} o Index of the result's x in out.
+ * @param {Float32Array} a Storage of the first vector.
+ * @param {number} ao Index of its x.
+ * @param {Float32Array} b Storage of the second vector.
+ * @param {number} bo Index of its x.
+ * @returns {void}
  */
-function v3Cross(out, ax, ay, az, bx, by, bz)
+function v3CrossAt(out, o, a, ao, b, bo)
 {
     const f = Math.fround;
-    out[0] = f(f(ay * bz) - f(az * by));
-    out[1] = f(f(az * bx) - f(ax * bz));
-    out[2] = f(f(ax * by) - f(ay * bx));
-    return out;
+    const ax = a[ao], ay = a[ao + 1], az = a[ao + 2];
+    const bx = b[bo], by = b[bo + 1], bz = b[bo + 2];
+    out[o] = f(f(ay * bz) - f(az * by));
+    out[o + 1] = f(f(az * bx) - f(ax * bz));
+    out[o + 2] = f(f(ax * by) - f(ay * bx));
 }
 
 /**
@@ -923,6 +928,10 @@ const scratch = {
     mat4_3: new Float32Array(16), mat4_4: new Float32Array(16), mat4_5: new Float32Array(16),
     mat4_6: new Float32Array(16), mat4_7: new Float32Array(16)
 };
+
+// The determinant determinantInto or inverseInto last worked out, for determinant and inverseDet to return. Float64
+// holds the float32 determinant exactly.
+const determinantOut = new Float64Array(1);
 
 // Operation tables are immutable; numeric results and caller-owned outputs stay writable.
 Object.freeze(matrixFloat32);
