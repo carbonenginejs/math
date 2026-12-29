@@ -9,7 +9,12 @@
 //   FILTER  a regular expression on the function's name ("^Vector3\\.", "Matrix.invert$")
 //   --save file.json      write the figures
 //   --compare file.json   print each function beside the saved figures; exits 1 when a checksum differs
-//   --allocs              also measure heap bytes allocated per call
+//   --allocs              also measure heap bytes allocated per call, twice: "B/call" with each number argument
+//                         worked out in the loop, a raw double, and "B/heap" with each already a number on the
+//                         heap, as a function's own parameters are when it is called without being inlined. A
+//                         function too long to inline shows 16 bytes for each number argument under B/call, which
+//                         is its caller putting the double on the heap, and nothing under B/heap. One that shows
+//                         bytes under B/heap allocates in its own body.
 //   --poly                first feed every function the other element type too (Float64Array for Float32Array and
 //                         the reverse), to show what sharing one function between the two costs
 //   --verify              check the inputs instead of timing: reads or writes past an array's end, NaN results,
@@ -518,6 +523,8 @@ specs.push({
         return 0;
     }
 });
+// The walk gives setOrUpdate its copy branch; this is the other.
+specs.push({ name: "boundingSphere.setOrUpdate(update)", fn: math.boundingSphere.setOrUpdate, tokens: [ "sphb", "sph", "true" ], chunk: CHUNK });
 specs.push({ name: "TriPerlinNoise#Sample", fn: (noise, x) => noise.Sample(x), tokens: [ "@noise", "7.37" ], chunk: CHUNK });
 specs.push({ name: "TriPerlinNoise#FractalSum", fn: (noise, x, octaves) => noise.FractalSum(x, octaves), tokens: [ "@noise", "7.37", "4i" ], chunk: CHUNK });
 specs.push({ name: "random.mt19937()()", fn: engine => engine(), tokens: [ "@mt" ], chunk: CHUNK });
@@ -656,9 +663,21 @@ if (VERIFY)
 // Timing. Each function gets its own loop, compiled for its argument count, so no call site is shared.
 // ---------------------------------------------------------------------------------------------------------------
 
-function prepare(spec, swap)
+function prepare(spec, swap, heapNumbers = false)
 {
     const made = makeArguments(spec.tokens, swap), values = made.map(item => item.value);
+    // For B/heap each number argument comes from an array of four numbers, the value and its three nudges. The
+    // string that is then cut off makes the array hold its numbers as heap objects and not as raw doubles.
+    if (heapNumbers)
+    {
+        for (let i = 0; i < made.length; i++)
+        {
+            if (made[i].type !== "float") continue;
+            const v = values[i];
+            values[i] = [ v, v + 1e-7, v + 2e-7, v + 3e-7, "" ];
+            values[i].length = 4;
+        }
+    }
     const live = [], pristine = [], restorers = [];
     for (const item of made)
     {
@@ -679,12 +698,13 @@ function prepare(spec, swap)
     // a square root) is hoisted out of the loop and not timed.
     const anyNumber = made.some(item => item.type === "float");
     const jitterArray = anyNumber ? -1 : made.findIndex(item => item.type === "in" && isFloatArray(item.value));
-    const call = `fn(${names.map((name, index) => (made[index].type === "float" ? `${name} + nudge` : name)).join(", ")})`;
-    const before = "const nudge = (i & 3) * 1e-7;" + (jitterArray < 0 ? "" : ` a${jitterArray}[0] = first + nudge;`);
+    const number = heapNumbers ? "[i & 3]" : " + nudge";
+    const call = `fn(${names.map((name, index) => (made[index].type === "float" ? name + number : name)).join(", ")})`;
+    const before = (heapNumbers ? "" : "const nudge = (i & 3) * 1e-7;") + (jitterArray < 0 ? "" : ` a${jitterArray}[0] = first + nudge;`);
     const statement = spec.returns === "number" ? `sink += ${call};` : spec.returns === "boolean" ? `if (${call}) sink++;` : `last = ${call};`;
     // The name in the source keeps V8's compilation cache from handing two functions one loop, and so one call site.
     const loop = new Function("fn", "reset", "hold", ...names, "calls", "chunk", `
-        // ${spec.name}${swap ? " (other element type)" : ""}
+        // ${spec.name}${swap ? " (other element type)" : ""}${heapNumbers ? " (numbers on the heap)" : ""}
         let sink = 0, last = null;
         ${jitterArray < 0 ? "" : `reset(); const first = a${jitterArray}[0];`}
         for (let done = 0; done < calls; done += chunk)
@@ -756,6 +776,14 @@ for (const spec of selected)
             // collects even so, and is measured over 16 calls instead.
             const many = bytesPerCall(run, whole(Math.min(calls, 2048)), spec.chunk), few = bytesPerCall(run, 16, 16);
             row.bytes = +(few > 512 && few > many * 2 ? few : many).toFixed(1);
+            if (spec.tokens.some(token => /^-?[\d.]/.test(token) && !token.endsWith("i")))
+            {
+                const heap = prepare(spec, false, true);
+                // as many runs as the timed loop had before its bytes were counted, so it is as optimised
+                heap(spec.chunk * 8);
+                for (let r = 0; r < RUNS + 3; r++) heap(calls);
+                row.bytesHeap = +bytesPerCall(heap, whole(Math.min(calls, 2048)), spec.chunk).toFixed(1);
+            }
         }
     }
     catch (error)
@@ -773,12 +801,12 @@ let names = Object.keys(results);
 if (SORT) names.sort((a, b) => (results[b].ns || 0) - (results[a].ns || 0));
 const pad = (value, width) => String(value).padStart(width);
 let changed = 0;
-console.log(`${"function".padEnd(52)}${pad("ns/call", 10)}${pad("min", 10)}${pad("max", 10)}${ALLOCS ? pad("B/call", 9) : ""}  checksum    ${saved ? pad("before", 10) + pad("ratio", 7) + "  same" : ""}`);
+console.log(`${"function".padEnd(52)}${pad("ns/call", 10)}${pad("min", 10)}${pad("max", 10)}${ALLOCS ? pad("B/call", 9) + pad("B/heap", 9) : ""}  checksum    ${saved ? pad("before", 10) + pad("ratio", 7) + "  same" : ""}`);
 for (const name of names)
 {
     const row = results[name];
     let line = name.padEnd(52);
-    line += row.error ? "  threw: " + row.error.slice(0, 60) : pad(row.ns, 10) + pad(row.min, 10) + pad(row.max, 10) + (ALLOCS ? pad(row.bytes, 9) : "") + "  " + row.checksum;
+    line += row.error ? "  threw: " + row.error.slice(0, 60) : pad(row.ns, 10) + pad(row.min, 10) + pad(row.max, 10) + (ALLOCS ? pad(row.bytes, 9) + pad(row.bytesHeap === undefined ? "-" : row.bytesHeap, 9) : "") + "  " + row.checksum;
     if (saved)
     {
         const before = saved[name];
