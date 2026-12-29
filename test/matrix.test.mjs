@@ -922,3 +922,63 @@ test("transformCoords reads the matrix again for each point when the output arra
     Matrix.transformCoords(data, 0, 3, data, 0, 3, 2, data.subarray(3, 19));
     assert.deepStrictEqual(data, expected);
 });
+
+describe("the float32 kernels' matrix functions", () =>
+{
+    test("determinant, invert and inverseDet agree, and each call's determinant is its own", async () =>
+    {
+        const { matrixFloat32 } = await import("../src/float32/matrixFloat32.js");
+        const a = m4(1.5, 0.2, 0.1, 0, -0.3, 2, 0.4, 0, 0.7, -0.4, 1, 0, 1.1, 0.7, -0.4, 1);
+        const b = m4(2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 8, 0, 1, 2, 3, 1);
+        const singular = m4(1, 2, 3, 4, 2, 4, 6, 8, 0, 1, 0, 0, 0, 0, 1, 0);
+
+        assert.strictEqual(matrixFloat32.determinant(b), 64);
+        const detA = matrixFloat32.determinant(a);
+        closeTo(detA, Matrix.determinant(a));
+
+        // inverseDet returns its own matrix's determinant, whatever was worked out before it
+        const inverse = new Float32Array(16);
+        assert.strictEqual(matrixFloat32.determinant(b), 64);
+        assert.strictEqual(matrixFloat32.inverseDet(inverse, a), detA);
+        expectMatrixEq(Matrix.identity(new Float32Array(16)), Matrix.multiply(new Float32Array(16), a, inverse));
+        assert.deepStrictEqual(matrixFloat32.invert(new Float32Array(16), a), inverse);
+        assert.deepStrictEqual(matrixFloat32.invert(new Float32Array(a), a), inverse);
+        expectMatrixEq(m4(0.5, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 0.125, 0, -0.5, -0.5, -0.375, 1),
+            matrixFloat32.invert(new Float32Array(16), b));
+
+        // singular: inverseDet returns 0 and leaves out alone; invert copies the matrix through
+        const untouched = new Float32Array(16).fill(9);
+        assert.strictEqual(matrixFloat32.inverseDet(untouched, singular), 0);
+        assert.deepStrictEqual(untouched, new Float32Array(16).fill(9));
+        assert.deepStrictEqual(matrixFloat32.invert(new Float32Array(16).fill(9), singular), singular);
+        assert.strictEqual(matrixFloat32.determinant(singular), 0);
+    });
+
+    test("orthoNormalBasisZ and lookAt are the Matrix functions to float32 rounding", async () =>
+    {
+        const { matrixFloat32 } = await import("../src/float32/matrixFloat32.js");
+        for (const z of [ Float32Array.of(0.3, -1.2, 2.5), Float32Array.of(5, 0.01, -0.02), Float32Array.of(0, 0, 0) ])
+        {
+            expectMatrixEq(Matrix.orthoNormalBasisZ(new Float32Array(16), z), matrixFloat32.orthoNormalBasisZ(new Float32Array(16).fill(9), z));
+
+            // z may be a row of out
+            const out = new Float32Array(16).fill(9);
+            out.set(z, 8);
+            expectMatrixEq(Matrix.orthoNormalBasisZ(new Float32Array(16), z), matrixFloat32.orthoNormalBasisZ(out, out.subarray(8, 11)));
+        }
+        const eye = Float32Array.of(0.3, 2, -10), at = Float32Array.of(0.5, -1, 0.25), up = Float32Array.of(0, 1, 0);
+        expectMatrixEq(Matrix.lookAt(new Float32Array(16), eye, at, up), matrixFloat32.lookAt(new Float32Array(16).fill(9), eye, at, up));
+    });
+
+    test("hermite starts at v1 and ends at v2, and each call's s is its own", async () =>
+    {
+        const { vector3Float32 } = await import("../src/float32/vector3Float32.js");
+        const v1 = Float32Array.of(1, 2, 3), t1 = Float32Array.of(0.5, -1, 2), v2 = Float32Array.of(-4, 0.25, 8), t2 = Float32Array.of(3, 1, -2);
+        const middle = vector3Float32.hermite(new Float32Array(3), v1, t1, v2, t2, 0.5);
+        assert.deepStrictEqual(vector3Float32.hermite(new Float32Array(3), v1, t1, v2, t2, 0), v1);
+        assert.deepStrictEqual(vector3Float32.hermite(new Float32Array(3), v1, t1, v2, t2, 1), v2);
+        // 0.5 v1 + 0.5 v2 + 0.125 t1 - 0.125 t2
+        assert.deepStrictEqual(middle, Float32Array.of(-1.8125, 0.875, 6));
+        assert.deepStrictEqual(vector3Float32.hermite(new Float32Array(3), v1, t1, v2, t2, 0.5), middle);
+    });
+});
