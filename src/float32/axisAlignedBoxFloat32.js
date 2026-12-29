@@ -1,6 +1,7 @@
 // Source: math/include/AxisAlignedBox_inline.h and math/src/AxisAlignedBox.cpp
 
 import { AxisAlignedBox } from "../AxisAlignedBox.js";
+import { matrixFloat32 } from "./matrixFloat32.js";
 import { vector3Float32 } from "./vector3Float32.js";
 
 /** Internal float32 box kernels, pending complete precision-table selection. */

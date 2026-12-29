@@ -45,7 +45,7 @@ function dot(a, b)
  * @param {Float32Array} q Quaternion.
  * @returns {number} Squared length.
  */
-function lengthSq(q)
+function squaredLength(q)
 {
     return dot(q, q);
 }
@@ -87,7 +87,7 @@ function normalize(out, q)
  * @param {Float32Array} q Quaternion.
  * @returns {Float32Array} out
  */
-function inverse(out, q)
+function invert(out, q)
 {
     const f = Math.fround;
     const x = q[0], y = q[1], z = q[2], w = q[3];

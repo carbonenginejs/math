@@ -1,4 +1,5 @@
 import { Matrix } from "../Matrix.js";
+import { vector3Float32 } from "./vector3Float32.js";
 
 // Source: math/include/Matrix_inline.h
 // Source: math/include/Vector4_inline.h
@@ -157,7 +158,7 @@ function inverseInto(out, m, det)
  * @param {Float32Array} m Input matrix.
  * @returns {Float32Array} out
  */
-function inverse(out, m)
+function invert(out, m)
 {
     return inverseInto(out, m);
 }
@@ -191,7 +192,7 @@ function inverseDet(out, m)
  * @param {Float32Array} translation Translation vector.
  * @returns {Float32Array} out
  */
-function transformationMatrix(out, scaling, rotation, translation)
+function fromScalingRotationTranslation(out, scaling, rotation, translation)
 {
     const f = Math.fround;
     const sx = f(scaling[0]), sy = f(scaling[1]), sz = f(scaling[2]);
@@ -456,7 +457,7 @@ function orthographicProjection(out, width, height, zNear, zFar)
  * @param {number} zf Native float projection parameter.
  * @returns {Float32Array} out
  */
-function orthoMatrix(out, w, h, zn, zf)
+function orthoCentered(out, w, h, zn, zf)
 {
     const f = Math.fround;
     w = f(w);
@@ -483,7 +484,7 @@ function orthoMatrix(out, w, h, zn, zf)
  * @param {number} zf Native float projection parameter.
  * @returns {Float32Array} out
  */
-function perspectiveOffCenterMatrix(out, l, r, b, t, zn, zf)
+function perspectiveOffCenter(out, l, r, b, t, zn, zf)
 {
     const f = Math.fround;
     l = f(l);
@@ -516,7 +517,7 @@ function perspectiveOffCenterMatrix(out, l, r, b, t, zn, zf)
  * @param {number} zf Native float projection parameter.
  * @returns {Float32Array} out
  */
-function orthoOffCenterMatrix(out, l, r, b, t, zn, zf)
+function orthoZO(out, l, r, b, t, zn, zf)
 {
     const f = Math.fround;
     l = f(l);
@@ -579,7 +580,7 @@ function orthoNormalBasisZ(out, z)
  * @param {Float32Array} pup - 3 floats
  * @returns {Float32Array} out
  */
-function lookAtMatrix(out, peye, pat, pup)
+function lookAt(out, peye, pat, pup)
 {
     const ex = peye[0], ey = peye[1], ez = peye[2];
     const vec2x = Math.fround(pat[0] - ex), vec2y = Math.fround(pat[1] - ey), vec2z = Math.fround(pat[2] - ez);
@@ -620,7 +621,7 @@ function lookAtMatrix(out, peye, pat, pup)
  * @param {?Float32Array} translation - 3 floats or null
  * @returns {Float32Array} out
  */
-function transformationMatrixCentered(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
+function fromTransformationCentered(out, scalingCenter, scalingRotation, scaling, rotationCenter, rotation, translation)
 {
     const
         mat4_0 = scratch.mat4_0,

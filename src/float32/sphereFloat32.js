@@ -1,5 +1,7 @@
 // Source: math/include/Sphere_inline.h and math/src/Sphere.cpp
 
+import { matrixFloat32 } from "./matrixFloat32.js";
+
 /** Internal float32 Sphere kernels, pending complete precision-table selection. */
 export const sphereFloat32 = { fromBox, fromBoxTransformed, includePoint, includeSphere, intersectsSphere, isPointInside, isSphereInside, transform };
 

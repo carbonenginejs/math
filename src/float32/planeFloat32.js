@@ -1,5 +1,7 @@
 // Source: math/include/Plane_inline.h
 
+import { vector3Float32 } from "./vector3Float32.js";
+
 /** Internal float32 Plane kernels, pending complete precision-table selection. */
 export const planeFloat32 = { multiplyScalar, divideScalar, intersectLine, normalize, dotCoord, dotNormal };
 
