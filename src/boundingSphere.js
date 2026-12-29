@@ -101,7 +101,10 @@ export function update(addSphere, resultSphere)
     }
     if (isSphereInside(addSphere, resultSphere))
     {
-        resultSphere.set(addSphere.subarray(0, 4));
+        resultSphere[0] = addSphere[0];
+        resultSphere[1] = addSphere[1];
+        resultSphere[2] = addSphere[2];
+        resultSphere[3] = addSphere[3];
         return;
     }
     const vec3_0 = scratch.vec3_0;
@@ -114,6 +117,9 @@ export function update(addSphere, resultSphere)
     resultSphere[3] = 0.5 * f32(f32(resultSphere[3] + addSphere[3]) + deltaLen);
 } // BoundingSphere.cpp:47
 
+// setOrUpdate's `update` parameter, Carbon's name, hides the function above; this name reaches it.
+const updateSphere = update;
+
 /**
  * Carbon: BoundingSphereSetOrUpdate (BoundingSphere.h:30-40)
  * @param {Float32Array} addSphere
@@ -124,11 +130,14 @@ export function setOrUpdate(addSphere, resultSphere, update)
 {
     if (update)
     {
-        update(addSphere, resultSphere);
+        updateSphere(addSphere, resultSphere);
     }
     else
     {
-        resultSphere.set(addSphere.subarray(0, 4));
+        resultSphere[0] = addSphere[0];
+        resultSphere[1] = addSphere[1];
+        resultSphere[2] = addSphere[2];
+        resultSphere[3] = addSphere[3];
     }
 } // BoundingSphere.h:29
 
@@ -148,9 +157,10 @@ export function transform(tf, sphere)
     sphere[0] = vec3_0[0];
     sphere[1] = vec3_0[1];
     sphere[2] = vec3_0[2];
-    const scaleX = f32(Vector3.length(Matrix.viewX(tf)));
-    const scaleY = f32(Vector3.length(Matrix.viewY(tf)));
-    const scaleZ = f32(Vector3.length(Matrix.viewZ(tf)));
+    // Length( GetX() ), Length( GetY() ), Length( GetZ() ): the basis rows read in place
+    const scaleX = f32(Math.sqrt(tf[0] * tf[0] + tf[1] * tf[1] + tf[2] * tf[2]));
+    const scaleY = f32(Math.sqrt(tf[4] * tf[4] + tf[5] * tf[5] + tf[6] * tf[6]));
+    const scaleZ = f32(Math.sqrt(tf[8] * tf[8] + tf[9] * tf[9] + tf[10] * tf[10]));
     // std::max( a, b ) is (a < b) ? b : a
     const yz = (scaleY < scaleZ) ? scaleZ : scaleY;
     const scale = (scaleX < yz) ? yz : scaleX;
@@ -380,9 +390,15 @@ export function fromTwoPoints(sphere, point1, point2)
 export function fromPoints(sphere, points, pointsCount)
 {
     const sphere4d = scratch.sphere4d;
-    sphere4d.set(sphere.subarray(0, 4));
+    sphere4d[0] = sphere[0];
+    sphere4d[1] = sphere[1];
+    sphere4d[2] = sphere[2];
+    sphere4d[3] = sphere[3];
     fromPointsVector4d(sphere4d, points, pointsCount);
-    sphere.set(sphere4d);
+    sphere[0] = sphere4d[0];
+    sphere[1] = sphere4d[1];
+    sphere[2] = sphere4d[2];
+    sphere[3] = sphere4d[3];
 } // BoundingSphere.cpp:266
 
 /**
@@ -440,14 +456,15 @@ function fromPointsAt(sphere, points, base, pointsCount)
             cross3(axb, a, b);
             cross3(axbxa, axb, a);
             cross3(bxaxb, b, axb);
-            const denom = 2.0 * dot3(axb, axb);
+            const denom = 2.0 * (axb[0] * axb[0] + axb[1] * axb[1] + axb[2] * axb[2]);
             if (denom === 0.0)
             {
                 // Carbon: CCP_LOGWARN "BoundingSphereFromPoints: failed because denominator is zero! Using fallback..."
                 fromPointsAt(sphere, points, base, 2);
                 return;
             }
-            const a2 = dot3(a, a), b2 = dot3(b, b);
+            const a2 = a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
+            const b2 = b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
             const ox = (b2 * axbxa[0] + a2 * bxaxb[0]) / denom;
             const oy = (b2 * axbxa[1] + a2 * bxaxb[1]) / denom;
             const oz = (b2 * axbxa[2] + a2 * bxaxb[2]) / denom;
@@ -476,7 +493,9 @@ function fromPointsAt(sphere, points, base, pointsCount)
                 fromPointsAt(sphere, points, base, 3);
                 return;
             }
-            const a2 = dot3(a, a), b2 = dot3(b, b), c2 = dot3(c, c);
+            const a2 = a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
+            const b2 = b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+            const c2 = c[0] * c[0] + c[1] * c[1] + c[2] * c[2];
             cross3(axb, a, b);
             cross3(cxa, c, a);
             cross3(bxc, b, c);
@@ -561,11 +580,6 @@ function cross3(out, a, b)
     out[1] = a[2] * b[0] - a[0] * b[2];
     out[2] = a[0] * b[1] - a[1] * b[0];
     return out;
-}
-
-function dot3(a, b)
-{
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
 const scratch = {

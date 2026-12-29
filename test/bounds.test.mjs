@@ -190,6 +190,18 @@ describe("boundingSphere", () =>
         assert.deepStrictEqual(Array.from(result), [ 0, 0, 0, 10 ]);
     });
 
+    test("setOrUpdate copies the sphere, or grows the result when update is true", () =>
+    {
+        const result = v4(0, 0, 0, 1);
+        boundingSphere.setOrUpdate(v4(4, 0, 0, 1), result, true);
+        const expected = v4(0, 0, 0, 1);
+        boundingSphere.update(v4(4, 0, 0, 1), expected);
+        assert.deepStrictEqual(Array.from(result), Array.from(expected));
+        closeToArray(result, [ 2, 0, 0, 3 ]);
+        boundingSphere.setOrUpdate(v4(4, 0, 0, 1), result, false);
+        assert.deepStrictEqual(Array.from(result), [ 4, 0, 0, 1 ]);
+    });
+
     test("transform moves the center and scales the radius by the largest axis", () =>
     {
         const sphere = v4(1, 0, 0, 2);
