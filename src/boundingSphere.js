@@ -78,7 +78,7 @@ export function updatePoint(pos, sphere)
     {
         return;
     }
-    const { vec3_0 } = scratch;
+    const vec3_0 = scratch.vec3_0;
     Vector3.subtract(vec3_0, pos, sphere);
     const deltaLen = f32(Vector3.length(vec3_0));
     const k = f32(0.5 * f32(1.0 - f32(sphere[3] / deltaLen)));
@@ -104,7 +104,7 @@ export function update(addSphere, resultSphere)
         resultSphere.set(addSphere.subarray(0, 4));
         return;
     }
-    const { vec3_0 } = scratch;
+    const vec3_0 = scratch.vec3_0;
     Vector3.subtract(vec3_0, addSphere, resultSphere);
     const deltaLen = f32(Vector3.length(vec3_0));
     const k = f32(0.5 * f32(1.0 + f32(f32(addSphere[3] - resultSphere[3]) / deltaLen)));
@@ -140,7 +140,7 @@ export function setOrUpdate(addSphere, resultSphere, update)
  */
 export function transform(tf, sphere)
 {
-    const { vec3_0 } = scratch;
+    const vec3_0 = scratch.vec3_0;
     vec3_0[0] = sphere[0];
     vec3_0[1] = sphere[1];
     vec3_0[2] = sphere[2];
@@ -229,7 +229,7 @@ export function intersectEllipsoidRay(out, ellipsoidCenter, ellipsoidRadii, rayO
  */
 export function intersectEllipsoidRayDistance(out, t, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir)
 {
-    const { vs } = scratch;
+    const vs = scratch.vs;
     if (!ellipsoidRoots(vs, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir))
     {
         return false;
@@ -260,7 +260,7 @@ export function intersectEllipsoidRayDistance(out, t, ellipsoidCenter, ellipsoid
  */
 export function intersectEllipsoidRayClosest(out, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir)
 {
-    const { vs } = scratch;
+    const vs = scratch.vs;
     if (!ellipsoidRoots(vs, ellipsoidCenter, ellipsoidRadii, rayOrigin, rayDir))
     {
         return false;
@@ -332,7 +332,7 @@ export function isPointInsideEllipsoid(ellipsoidCenter, ellipsoidRadii, point)
  */
 export function fromBox(sphere, minBounds, maxBounds, tf = null)
 {
-    const { vec3_0, vec3_1 } = scratch;
+    const vec3_0 = scratch.vec3_0, vec3_1 = scratch.vec3_1;
     Vector3.copy(vec3_0, minBounds);
     Vector3.copy(vec3_1, maxBounds);
     if (tf)
@@ -360,7 +360,7 @@ export function fromBox(sphere, minBounds, maxBounds, tf = null)
 export function fromTwoPoints(sphere, point1, point2)
 {
     const radiusEpsilon = f32(1e-4);
-    const { vec3_0 } = scratch;
+    const vec3_0 = scratch.vec3_0;
     Vector3.subtract(vec3_0, point2, point1);
     Vector3.scale(vec3_0, vec3_0, 0.5);
     const length = f32(Vector3.length(vec3_0));
@@ -379,7 +379,7 @@ export function fromTwoPoints(sphere, point1, point2)
  */
 export function fromPoints(sphere, points, pointsCount)
 {
-    const { sphere4d } = scratch;
+    const sphere4d = scratch.sphere4d;
     sphere4d.set(sphere.subarray(0, 4));
     fromPointsVector4d(sphere4d, points, pointsCount);
     sphere.set(sphere4d);
@@ -429,7 +429,12 @@ function fromPointsAt(sphere, points, base, pointsCount)
         }
         case 3: {
             const p0 = points[base], p1 = points[base + 1], p2 = points[base + 2];
-            const { a, b, axb, axbxa, bxaxb } = scratch;
+            const
+                a = scratch.a,
+                b = scratch.b,
+                axb = scratch.axb,
+                axbxa = scratch.axbxa,
+                bxaxb = scratch.bxaxb;
             sub3(a, p1, p0);
             sub3(b, p2, p0);
             cross3(axb, a, b);
@@ -454,7 +459,13 @@ function fromPointsAt(sphere, points, base, pointsCount)
         }
         case 4: {
             const p0 = points[base], p1 = points[base + 1], p2 = points[base + 2], p3 = points[base + 3];
-            const { a, b, c, axb, cxa, bxc } = scratch;
+            const
+                a = scratch.a,
+                b = scratch.b,
+                c = scratch.c,
+                axb = scratch.axb,
+                cxa = scratch.cxa,
+                bxc = scratch.bxc;
             sub3(a, p1, p0);
             sub3(b, p2, p0);
             sub3(c, p3, p0);
