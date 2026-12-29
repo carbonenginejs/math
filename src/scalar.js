@@ -33,8 +33,10 @@ export const SQRT3 = f32(1.732050807);
 // TriRandomSeed/TriFloatRandom01 call the C runtime's srand/rand. This is the MSVC CRT
 // generator the Windows client links (state * 214013 + 2531011, bits 16-30, RAND_MAX
 // 32767, initial state 1); other platforms' CRTs produce other sequences. Carbon's state
-// is per thread; JS has one thread per realm, so it is one module state.
-let crtRandState = 1;
+// is per thread; JS has one thread per realm, so it is one module state, held as a uint32.
+const crtRandState = new Uint32Array(1); // alloc: module state, made once at load
+
+crtRandState[0] = 1;
 
 const RAND_MAX = 32767;
 
@@ -44,7 +46,7 @@ const RAND_MAX = 32767;
  */
 export function crtSeed(seed)
 {
-    crtRandState = seed >>> 0;
+    crtRandState[0] = seed;
 } // TriMath.cpp:209
 
 /**
@@ -54,8 +56,9 @@ export function crtSeed(seed)
  */
 export function crtRand()
 {
-    crtRandState = (Math.imul(crtRandState, 214013) + 2531011) >>> 0;
-    return (crtRandState >>> 16) & 0x7fff;
+    const state = Math.imul(crtRandState[0], 214013) + 2531011;
+    crtRandState[0] = state;
+    return (state >>> 16) & 0x7fff;
 }
 
 /**
@@ -292,13 +295,14 @@ export function lcgSeed(seed)
 } // TriMath.cpp:977
 
 /**
- * Advances jran: jran = (jran << 12 + 150889) % 714025; jran < 2^20, so no 32-bit wrap
+ * Advances jran: jran = (jran << 12 + 150889) % 714025. jran stays below 714025, so the sum is at most
+ * 2924793193, below 2^32: no 32-bit wrap, and the remainder is taken of a uint32.
  *
  * @see Press et al. 1992, Numerical Recipes in C, §7.1 (REFERENCES.md)
  */
 function advanceJran()
 {
-    jran = (jran * 4096 + 150889) % 714025;
+    jran = ((jran * 4096 + 150889) >>> 0) % 714025;
 }
 
 /**

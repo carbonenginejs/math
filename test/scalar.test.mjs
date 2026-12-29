@@ -273,3 +273,59 @@ describe("scalar.wrapAngleNear, Destiny's Modulo2pi", () =>
         assert.deepEqual(Array.from(scalar.wrapAngleNearDegrees(out, 45, 90)), [ 45, 90 ]);
     });
 });
+
+describe("scalar: the generators' steps in 32-bit arithmetic", () =>
+{
+    test("the TriRand LCG steps every one of its 714025 states to (state * 4096 + 150889) % 714025", () =>
+    {
+        let wrong = 0;
+        for (let state = 0; state < 714025; state++)
+        {
+            scalar.lcgSeed(state);
+            scalar.lcgRandomInt(1);
+            if (scalar.lcgGetSeed() !== (state * 4096 + 150889) % 714025) wrong++;
+        }
+        assert.equal(wrong, 0);
+    });
+
+    test("the TriRand LCG gives the same draw from each of its three functions", () =>
+    {
+        for (let state = 0; state < 714025; state += 7)
+        {
+            const next = (state * 4096 + 150889) % 714025;
+            scalar.lcgSeed(state);
+            assert.equal(scalar.lcgRandom01(), f32(next / 714025));
+            scalar.lcgSeed(state);
+            assert.equal(scalar.lcgRandomInt(1000), Math.floor(1000 * next / 714025));
+            scalar.lcgSeed(state);
+            assert.equal(scalar.lcgRandomIntRange(-5, 995), Math.floor(1000 * next / 714025) - 5);
+        }
+    });
+
+    test("crtRand keeps a uint32 state: state * 214013 + 2531011 modulo 2^32, bits 16 to 30", () =>
+    {
+        for (const seed of [ 0, 1, 777, 0x7fffffff, 0x80000000, 0xffffffff ])
+        {
+            let state = BigInt(seed);
+            scalar.crtSeed(seed);
+            for (let i = 0; i < 5000; i++)
+            {
+                state = (state * 214013n + 2531011n) & 0xffffffffn;
+                assert.equal(scalar.crtRand(), Number((state >> 16n) & 0x7fffn));
+            }
+        }
+    });
+
+    test("crtSeed takes its seed as an unsigned int", () =>
+    {
+        const first = seed =>
+        {
+            scalar.crtSeed(seed);
+            return scalar.crtRand();
+        };
+        assert.equal(first(-1), first(0xffffffff));
+        assert.equal(first(2 ** 32 + 1), first(1));
+        assert.equal(first(1.9), first(1));
+        assert.equal(first(1), 41);
+    });
+});
