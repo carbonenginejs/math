@@ -153,3 +153,148 @@ test("Float16.PackedVectors (JS-added)", () =>
     const outV4 = Vector4_16.toVector4(new Float32Array(4), v4);
     assert.deepEqual(Array.from(outV4), [0, -0, 1.5, -1.5]);
 });
+
+// Carbon's branch conversions as Float16.cpp writes them, on numbers: the reference the tests below hold the
+// library's conversions to.
+
+function carbonFloat32To16(value)
+{
+    const bitsF = new Float32Array(1), bitsU = new Uint32Array(bitsF.buffer);
+    const inF = f32(value);
+    const sign = (inF < 0 || Object.is(inF, -0)) ? 1 : 0;
+    let tmp = Math.abs(inF);
+    let exp = 0;
+
+    if (inF === Infinity || inF === -Infinity) return sign ? 0xffff : 0x7fff;
+    if (Number.isNaN(inF))
+    {
+        bitsF[0] = value;
+        return bitsU[0] >>> 31 ? 0xffff : 0x7fff;
+    }
+    if (inF === 0) return sign ? 0x8000 : 0x0000;
+
+    while (tmp < 1024)
+    {
+        tmp *= 2;
+        exp--;
+    }
+    while (tmp >= 2048)
+    {
+        tmp /= 2;
+        exp++;
+    }
+
+    exp += 10;
+    exp += 15;
+
+    const origexp = exp;
+
+    let mantissa = Math.floor(tmp);
+    if ((tmp - mantissa === 0.5 && mantissa % 2 === 1) || (tmp - mantissa > 0.5)) mantissa++;
+    if (mantissa === 2048)
+    {
+        mantissa = 1024;
+        exp++;
+    }
+
+    let ret;
+    if (exp > 31)
+    {
+        ret = 0x7fff;
+    }
+    else if (exp <= 0)
+    {
+        if (exp < -11) return sign ? 0x8000 : 0x0000;
+        exp = origexp;
+        mantissa = Math.floor(tmp * 8192);
+        mantissa = mantissa >>> (1 - exp);
+        mantissa -= ~(mantissa >>> 13) & 1;
+        mantissa = mantissa >>> 12;
+        const rounding = mantissa & 1;
+        mantissa = mantissa >>> 1;
+        ret = mantissa + rounding;
+    }
+    else
+    {
+        ret = (exp << 10) | (mantissa & 0x3ff);
+    }
+
+    ret |= sign << 15;
+    return ret >>> 0;
+}
+
+function carbonFloat16To32(value)
+{
+    const u = value & 0xffff;
+    const s = u & 0x8000;
+    const e = (u & 0x7c00) >>> 10;
+    const m = u & 0x3ff;
+    const sgn = s ? -1 : 1;
+
+    if ((u & 0x7fff) === 0x7fff) return NaN;
+    if (e === 0) return m === 0 ? sgn * 0 : f32(sgn * Math.pow(2, -14) * (m / 1024));
+    return f32(sgn * Math.pow(2, e - 15) * (1 + m / 1024));
+}
+
+test("Float16.EncodingMatchesCarbonBranchConversion (JS-added)", () =>
+{
+    const value = new Float32Array(1), bits = new Uint32Array(value.buffer);
+    const check = pattern =>
+    {
+        bits[0] = pattern;
+        const expected = carbonFloat32To16(value[0]);
+        if (to16(value[0]) !== expected) assert.equal(to16(value[0]), expected, `0x${pattern.toString(16)}`);
+    };
+
+    // A sample of all 2^32 float32 bit patterns: every 65521st.
+    for (let pattern = 0; pattern < 2 ** 32; pattern += 65521) check(pattern);
+
+    // Every sign and exponent, with the fractions on and beside each rounding boundary.
+    const fractions = [
+        0, 1, 0xfff, 0x1000, 0x1001, 0x1fff, 0x2000, 0x2001, 0x2fff, 0x3000, 0x3001,
+        0x3ff000, 0x400000, 0x7fdfff, 0x7fe000, 0x7fefff, 0x7ff000, 0x7ff001, 0x7fffff
+    ];
+    for (let high = 0; high < 512; high++)
+    {
+        for (let i = 0; i < fractions.length; i++) check((high * 0x800000 + fractions[i]) >>> 0);
+    }
+
+    // Every fraction of the exponents whose halves are denormal or round up into the next exponent.
+    for (const exponent of [ 101, 102, 103, 112, 113, 143, 144 ])
+    {
+        for (let fraction = 0; fraction < 0x800000; fraction += 37) check((exponent * 0x800000 + fraction) >>> 0);
+    }
+
+    // A number that is not a float32 is rounded to one first.
+    for (const number of [ 1 / 3, -1 / 3, 1e300, -1e300, 1e-300, 65519.999999, 2 ** -25 * (1 + 2 ** -40), "1.5", undefined ])
+    {
+        assert.equal(to16(number), carbonFloat32To16(number), String(number));
+    }
+});
+
+test("Float16.DecodingMatchesCarbonBranchConversionForEveryHalf (JS-added)", () =>
+{
+    const ieee = Float_16.float16To32IEEE;
+    const value = new Float32Array(1), bits = new Uint32Array(value.buffer);
+    for (let word = 0; word < 0x10000; word++)
+    {
+        const expected = carbonFloat16To32(word), decoded = to32(word);
+        if (!Object.is(decoded, expected)) assert.ok(Object.is(decoded, expected), `0x${word.toString(16)}`);
+
+        const exponent = (word >> 10) & 0x1f, fraction = word & 0x3ff, sign = word & 0x8000 ? -1 : 1;
+        const expectedIEEE = exponent === 0x1f
+            ? (fraction === 0 ? sign * Infinity : NaN)
+            : exponent === 0 ? sign * fraction * 2 ** -24 : sign * (0x400 + fraction) * 2 ** (exponent - 25);
+        if (!Object.is(ieee(word), expectedIEEE)) assert.ok(Object.is(ieee(word), expectedIEEE), `IEEE 0x${word.toString(16)}`);
+
+        // Bits above the low sixteen are ignored.
+        if (!Object.is(to32(word + 0x30000), expected)) assert.ok(false, `high bits 0x${word.toString(16)}`);
+        if (!Object.is(ieee(word - 0x10000), expectedIEEE)) assert.ok(false, `IEEE high bits 0x${word.toString(16)}`);
+    }
+
+    // The two NaN halves keep their sign in a float32.
+    value[0] = to32(0x7fff);
+    assert.equal(bits[0], 0x7fc00000);
+    value[0] = to32(0xffff);
+    assert.equal(bits[0], 0xffc00000);
+});

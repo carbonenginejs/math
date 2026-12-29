@@ -1,8 +1,9 @@
 // Float_16: Carbon's half-precision float (math/include/Float16.h, Float16_inline.h).
 
-// Carbon Float_16 and packed half vectors, ported literally from math
+// Carbon Float_16 and packed half vectors, ported from math
 // (Float16.h / Float16_inline.h / src\Float16.cpp). Carbon's conversion is a branch
-// conversion (no bit tables). Carbon quirks preserved deliberately:
+// conversion. The encoder runs its branches on the float's bits; the decoder reads a
+// table filled once by Carbon's branches. Carbon quirks preserved deliberately:
 // only 0x7fff/0xffff decode as NaN (0x7c00 decodes to 65536, not Infinity), and
 // values in [65520, 131072) encode with exponent 31 rather than clamping to INF.
 // Halves are JS numbers holding uint16 bit patterns; packed vectors are Uint16Arrays.
@@ -20,56 +21,36 @@ export class Float_16
     /**
      * Carbon: Float_16::Float32To16 (math/src/Float16.cpp:83-176)
      * Converts to the native uint16 encoding, retaining the stored float32 sign.
+     * Adapted: Carbon normalizes the float to [1024, 2048) by loops and rounds it; this reads the same exponent and
+     * significand from the float's bits. The result is the same for every float32.
      * @param {number} value Native float input.
      * @returns {number} Packed uint16 value.
      */
     static float32To16(value)
     {
-        const inF = f32(value);
-        const sign = (inF < 0 || Object.is(inF, -0)) ? 1 : 0;
-        let tmp = Math.abs(inF);
-        let exp = 0;
+        const float32_0 = scratch.float32_0, uint32_0 = scratch.uint32_0;
+        float32_0[0] = value;
+        const bits = uint32_0[0];
+        const sign = bits >>> 31;
+        const biased = (bits >>> 23) & 0xff;
 
-        /* Deal with special numbers */
-        if (inF === Infinity || inF === -Infinity)
+        /* Deal with special numbers: infinities and NaN */
+        if (biased === 0xff)
         {
             return sign ? 0xffff : 0x7fff;
         }
-        if (Number.isNaN(inF))
-        {
-            scratch.float32_0[0] = value;
-            return scratch.uint32_0[0] >>> 31 ? 0xffff : 0x7fff;
-        }
-        if (inF === 0)
-        {
-            return sign ? 0x8000 : 0x0000;
-        }
 
-        if (tmp < 1024)
-        {
-            do
-            {
-                tmp *= 2;
-                exp--;
-            } while (tmp < 1024);
-        }
-        else if (tmp >= 2048)
-        {
-            do
-            {
-                tmp /= 2;
-                exp++;
-            } while (tmp >= 2048);
-        }
+        /* The 24-bit significand is Carbon's tmp, normalized to [1024, 2048), times 8192 */
+        const significand = (bits & 0x7fffff) | 0x800000;
 
-        exp += 10; /* Normalize the mantissa */
-        exp += 15; /* Exponent is encoded with excess 15 */
-
+        /* Mantissa normalized, exponent encoded with excess 15 */
+        let exp = biased - 112;
         const origexp = exp;
 
-        let mantissa = Math.floor(tmp);
-        if ((tmp - mantissa === 0.5 && mantissa % 2 === 1) || /* round half to even */
-            (tmp - mantissa > 0.5))
+        let mantissa = significand >>> 13;
+        const remainder = significand & 0x1fff;
+        if ((remainder === 0x1000 && (mantissa & 1) === 1) || /* round half to even */
+            (remainder > 0x1000))
         {
             mantissa++; /* round to nearest, away from zero */
         }
@@ -92,13 +73,12 @@ export class Float_16
             /* return 0x0000 (=0.0) for numbers too small to represent in half floats */
             if (exp < -11)
             {
-                return sign ? 0x8000 : 0x0000;
+                return sign << 15;
             }
             exp = origexp;
 
             /* the 13 extra bits from single precision are used for rounding */
-            mantissa = Math.floor(tmp * 8192);
-            mantissa = mantissa >>> (1 - exp); /* denormalize */
+            mantissa = significand >>> (1 - exp); /* denormalize */
 
             mantissa -= ~(mantissa >>> 13) & 1; /* round half to even */
             /* remove 13 least significant bits to get half float precision */
@@ -113,55 +93,37 @@ export class Float_16
             ret = (exp << 10) | (mantissa & 0x3ff);
         }
 
-        ret |= sign << 15; /* Add the sign */
-        return ret >>> 0;
+        return ret | (sign << 15); /* Add the sign */
     } // Float16.cpp:83
 
     /**
      * Carbon: Float_16::Float16To32 (math/src/Float16.cpp:179-207)
      * Decodes the native half encoding; NaN sign retention depends on the JS engine.
+     * Adapted: reads `decodeTable`, which holds Carbon's result for every half.
      * @param {number} value Packed uint16 value.
      * @returns {number} Float32 value; native NaN payload matching is not promised.
      */
     static float16To32(value)
     {
-        const u = value & 0xffff;
-        const s = u & 0x8000;
-        const e = (u & 0x7c00) >>> 10;
-        const m = u & 0x3ff;
-        const sgn = s ? -1 : 1;
-
-        if ((u & ~0x8000 & 0xffff) === 0x7fff)
-        {
-            scratch.uint32_0[0] = s ? 0xffc00000 : 0x7fc00000;
-            return scratch.float32_0[0];
-        }
-
-        if (e === 0)
-        {
-            if (m === 0)
-            {
-                return sgn * 0; /* +0.0 or -0.0 */
-            }
-            return f32(sgn * Math.pow(2, -14) * (m / 1024));
-        }
-        return f32(sgn * Math.pow(2, e - 15) * (1 + m / 1024));
+        return decodeTable[value & 0xffff];
     } // Float16.cpp:179
 
     /**
      * Ours: decodes an IEEE 754 binary16 half: an all-ones exponent is infinity, or NaN with a fraction. For
-     * callers whose donor converts as IEEE (D3DX, Granny); Carbon's own half is `float16To32`.
+     * callers whose donor converts as IEEE (D3DX, Granny); Carbon's own half is `float16To32`, which gives the
+     * same float for every other exponent.
      * @meta.cjs
      * @param {number} value Packed uint16 value.
      * @returns {number} The float.
      */
     static float16To32IEEE(value)
     {
-        const sign = value & 0x8000 ? -1 : 1, exponent = (value >> 10) & 0x1f, fraction = value & 0x3ff;
-
-        if (exponent === 0x1f) return fraction === 0 ? sign * Infinity : NaN;
-        if (exponent === 0) return sign * fraction * 2 ** -24;
-        return sign * (0x400 + fraction) * 2 ** (exponent - 25);
+        if ((value & 0x7c00) === 0x7c00)
+        {
+            if ((value & 0x3ff) !== 0) return NaN;
+            return value & 0x8000 ? -Infinity : Infinity;
+        }
+        return decodeTable[value & 0xffff];
     }
 
     /** Compares two halves for exact bit equality */
@@ -181,3 +143,42 @@ const scratch = {};
 scratch.float32_0 = new Float32Array(1);
 
 scratch.uint32_0 = new Uint32Array(scratch.float32_0.buffer);
+
+/**
+ * Carbon: Float_16::Float16To32 (math/src/Float16.cpp:179-207), the branch conversion that fills `decodeTable`.
+ * @param {number} u Packed uint16 value.
+ * @returns {number} Float32 value.
+ */
+function decodeFloat16(u)
+{
+    const s = u & 0x8000;
+    const e = (u & 0x7c00) >>> 10;
+    const m = u & 0x3ff;
+    const sgn = s ? -1 : 1;
+
+    if (e === 0)
+    {
+        if (m === 0)
+        {
+            return sgn * 0; /* +0.0 or -0.0 */
+        }
+        return f32(sgn * Math.pow(2, -14) * (m / 1024));
+    }
+    return f32(sgn * Math.pow(2, e - 15) * (1 + m / 1024));
+}
+
+/**
+ * Every half's float, indexed by its uint16 bits: Carbon's Float16To32 worked out once for all 65536 encodings.
+ * The two NaN encodings, 0x7fff and 0xffff, are written as bits so each keeps its sign.
+ */
+const decodeTable = new Float32Array(0x10000); // alloc: lookup table, made once at load
+
+for (let u = 0; u < 0x10000; u++)
+{
+    decodeTable[u] = decodeFloat16(u);
+}
+
+const decodeTableBits = new Uint32Array(decodeTable.buffer);
+
+decodeTableBits[0x7fff] = 0x7fc00000;
+decodeTableBits[0xffff] = 0xffc00000;
