@@ -622,7 +622,10 @@ export class Quaternion
 
     /**
      * Carbon: TriQuaternionRotationArc (TriMath.cpp:328-339)
-     * The rotation taking direction v1 to direction v2 about the origin.
+     * The rotation taking direction v1 to direction v2 about the origin. Both are normalized first.
+     * Quirk (TriMath.cpp:288-326; Carbon known defect CE-514): the square root turns `dir(v1) * conj(dir(v2))` into
+     * a half turn about the cross product whenever its w is below -0.99999, so within about 0.26 degrees of
+     * antiparallel v1 is taken to -v1, not to v2; with no usable cross product the half turn is about X. Reproduced.
      * @param {Float32Array} out
      * @param {Float32Array} v1
      * @param {Float32Array} v2

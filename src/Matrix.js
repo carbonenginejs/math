@@ -1677,6 +1677,9 @@ export class Matrix
 
     /**
      * Carbon: TriMatrixRotationArc (TriMath.cpp:570-577)
+     * The rotation matrix of `Quaternion.rotationTo`: taking direction v1 to direction v2.
+     * Quirk (TriMath.cpp:288-326; Carbon known defect CE-514): within about 0.26 degrees of antiparallel it is a half
+     * turn, taking v1 to -v1, not to v2, as `Quaternion.rotationTo`. Reproduced.
      * @param {Float32Array} out
      * @param {Float32Array} v1
      * @param {Float32Array} v2
