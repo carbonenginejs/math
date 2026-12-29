@@ -306,15 +306,16 @@ export class Ray
      */
     static transform(out, ray, matrix)
     {
-        const direction = scratch.direction;
-        direction[0] = ray[3];
-        direction[1] = ray[4];
-        direction[2] = ray[5];
-        Matrix.transformNormal(direction, direction, matrix);
+        // Float32: Carbon's direction is a Vector3
+        const vec3_0 = scratch.vec3_0;
+        vec3_0[0] = ray[3];
+        vec3_0[1] = ray[4];
+        vec3_0[2] = ray[5];
+        Matrix.transformNormal(vec3_0, vec3_0, matrix);
         Matrix.transformCoord(out, ray, matrix);
-        out[3] = direction[0];
-        out[4] = direction[1];
-        out[5] = direction[2];
+        out[3] = vec3_0[0];
+        out[4] = vec3_0[1];
+        out[5] = vec3_0[2];
         return out;
     }
 
@@ -737,15 +738,8 @@ function ellipsoidParameter(ray, center, radii)
 
 const scratch = {
     vec3_0: new Float32Array(3),
-    quat_0: new Float32Array(4),
-    quat_1: new Float32Array(4),
     mat4_0: new Float32Array(16),
     mat4_1: new Float32Array(16),
-    sq: new Float32Array(3),
-    quat: new Float32Array(5),
-    ret: new Float32Array(5),
-    tmp: new Float64Array(12),
-    src: new Float64Array(16),
     direction: new Float64Array(3),
     uvt: new Float32Array(3)
 };

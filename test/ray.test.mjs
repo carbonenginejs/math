@@ -623,3 +623,19 @@ describe("Ray intersections", () =>
         assert.deepEqual(Array.from(hit), UNTOUCHED);
     });
 });
+
+describe("Ray.transform direction", () =>
+{
+    it("is rounded to float32, as Carbon's Vector3 holds it, whatever the ray's array type", () =>
+    {
+        const m = new Float32Array([ 0.3, 2, -1, 0, 4, 0.7, 6, 0, -2, 1, 0.9, 0, 5, -6, 7, 1 ]);
+        const ray = new Float64Array([ 1, 2, 3, 0.1, 0.7, -0.4 ]);
+        const out = Ray.transform(new Float64Array(6), ray, m);
+        const x = Math.fround(0.1), y = Math.fround(0.7), z = Math.fround(-0.4);
+        assert.deepEqual(Array.from(out.subarray(3)), [
+            Math.fround(x * m[0] + y * m[4] + z * m[8]),
+            Math.fround(x * m[1] + y * m[5] + z * m[9]),
+            Math.fround(x * m[2] + y * m[6] + z * m[10])
+        ]);
+    });
+});
