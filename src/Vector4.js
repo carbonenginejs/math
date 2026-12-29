@@ -467,7 +467,7 @@ export class Vector4
      * @param {number} [epsilon=1e-5] Carbon's default argument (TriMath.h:42)
      * @returns {boolean}
      */
-    static equals(v1, v2, epsilon = f32(1e-5))
+    static equals(v1, v2, epsilon = EPSILON)
     {
         const dx = f32(v1[0] - v2[0]), dy = f32(v1[1] - v2[1]), dz = f32(v1[2] - v2[2]), dw = f32(v1[3] - v2[3]);
         return f32(dx * dx + dy * dy + dz * dz + dw * dw) < f32(epsilon * epsilon);
@@ -600,6 +600,9 @@ export class Vector4
 // pow per component (XMVectorPow); native transcendental parity is not certified (see the package documentation).
 
 const f32 = Math.fround;
+
+/** Carbon: TriVectorIsIdentical's default epsilon, 1e-5f (Include/TriMath.h:42) */
+const EPSILON = f32(1e-5);
 
 /** The scratch vector `forEach` hands its function. */
 const forEachVector = new Float32Array(4); // alloc: module scratch, made once at load
