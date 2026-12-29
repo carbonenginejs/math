@@ -46,7 +46,7 @@ export class Matrix3
      */
     static clone(a)
     {
-        return Float32Array.from(a);
+        return new Float32Array(a);
     }
 
     /**
