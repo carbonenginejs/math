@@ -1277,12 +1277,5 @@ const scratch = {
     vec3_0: new Float32Array(3),
     quat_0: new Float32Array(4),
     quat_1: new Float32Array(4),
-    mat4_0: new Float32Array(16),
-    mat4_1: new Float32Array(16),
-    mat3_0: new Float32Array(9),
-    sq: new Float32Array(3),
-    quat: new Float32Array(5),
-    ret: new Float32Array(5),
-    tmp: new Float64Array(12),
-    src: new Float64Array(16)
+    mat3_0: new Float32Array(9)
 };
