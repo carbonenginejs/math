@@ -86,14 +86,18 @@ export class TriPerlinNoise
      */
     FractalSum(x, octaves, amplitudeScale = 0.5, frequencyScale = 2)
     {
+        // The octave's x is a local the engine can hold as a raw double. The parameter itself, when a caller hands
+        // it over as a number on the heap, stays one through the loop, and each octave's product is put on the heap
+        // again, 16 bytes an octave.
+        let octaveX = +x;
         let sum = 0.0;
         let scale = 1.0;
         for (let i = 0; i < octaves; ++i)
         {
-            const val = this.Sample(x);
+            const val = this.Sample(octaveX);
             sum += val * scale;
             scale *= amplitudeScale;
-            x *= frequencyScale;
+            octaveX *= frequencyScale;
         }
         return sum;
     } // TriMath.cpp:1048
