@@ -49,11 +49,20 @@ random.mt19937 = function(seed)
     {
         if (cursor >= STATE_WORDS)
         {
-            for (let index = 0; index < STATE_WORDS; index++)
+            // One pass over the state in three runs, so that no index needs a remainder.
+            let index = 0;
+            for (; index < STATE_WORDS - TWIST_OFFSET; index++)
             {
-                const bits = state[index] & 0x80000000 | state[(index + 1) % STATE_WORDS] & 0x7fffffff;
-                state[index] = state[(index + TWIST_OFFSET) % STATE_WORDS] ^ bits >>> 1 ^ (bits & 1 ? 0x9908b0df : 0);
+                const bits = state[index] & 0x80000000 | state[index + 1] & 0x7fffffff;
+                state[index] = state[index + TWIST_OFFSET] ^ bits >>> 1 ^ (bits & 1 ? 0x9908b0df : 0);
             }
+            for (; index < STATE_WORDS - 1; index++)
+            {
+                const bits = state[index] & 0x80000000 | state[index + 1] & 0x7fffffff;
+                state[index] = state[index + TWIST_OFFSET - STATE_WORDS] ^ bits >>> 1 ^ (bits & 1 ? 0x9908b0df : 0);
+            }
+            const bits = state[STATE_WORDS - 1] & 0x80000000 | state[0] & 0x7fffffff;
+            state[STATE_WORDS - 1] = state[TWIST_OFFSET - 1] ^ bits >>> 1 ^ (bits & 1 ? 0x9908b0df : 0);
             cursor = 0;
         }
 
@@ -71,6 +80,11 @@ const MINSTD_MULTIPLIER = 48271;
 
 const MINSTD_MODULUS = 2147483647;
 
+// Schrage's quotient and remainder of the modulus by the multiplier: 2147483647 = 48271 * 44488 + 3399.
+const MINSTD_QUOTIENT = 44488;
+
+const MINSTD_REMAINDER = 3399;
+
 /**
  * Builds a seeded `std::minstd_rand` engine: the linear congruential engine with multiplier 48271, increment 0 and
  * modulus 2^31 - 1. The seed is taken modulo the modulus, and a zero result becomes 1, as the standard requires of an
@@ -79,6 +93,9 @@ const MINSTD_MODULUS = 2147483647;
  * Source: trinity/trinity/Eve/SpaceObject/Utils/EveDistributionMethods/DistributionSpawnModifiers/EveDistributionSpawnModifierRandomOffset.cpp:26-35 (usage)
  * Carbon: EveDistributionSpawnModifierRandomOffset::ProcessSpawnModifier (consumer); also the LifeTimeOffset, RandomRotation and RandomScale modifiers beside it
  * The donor sites consume the engine; the C++ standard defines its algorithm ([rand.eng.lcong], [rand.predef]).
+ * The step is Schrage's method, which keeps every intermediate in 32 bits: with q = 44488 and r = 3399,
+ * 48271 * state mod (2^31 - 1) is 48271 * (state mod q) - r * floor(state / q), plus the modulus when that is
+ * negative. Both products stay below the modulus because r < q.
  *
  * @param {number} seed Unsigned 32-bit seed.
  * @returns {() => number} Returns the next value, an integer in [1, 2147483646], on each call.
@@ -90,8 +107,9 @@ random.minstdRand = function(seed)
 
     return function()
     {
-        // below 2^53, so the product is exact
-        state = state * MINSTD_MULTIPLIER % MINSTD_MODULUS;
+        const high = (state / MINSTD_QUOTIENT) | 0;
+        const next = MINSTD_MULTIPLIER * (state - high * MINSTD_QUOTIENT) - MINSTD_REMAINDER * high;
+        state = next < 0 ? next + MINSTD_MODULUS : next;
         return state;
     };
 };
@@ -139,5 +157,8 @@ random.createMinStdRandom = function(seed)
  */
 random.randomDevice = function()
 {
-    return globalThis.crypto.getRandomValues(new Uint32Array(1))[0]; // alloc: uint32 entropy output required by crypto; no uint32 scalar math type
+    return globalThis.crypto.getRandomValues(entropy)[0];
 };
+
+/** The array `crypto.getRandomValues` fills for `randomDevice`; written before each read. */
+const entropy = new Uint32Array(1); // alloc: uint32 entropy output required by crypto, made once at load

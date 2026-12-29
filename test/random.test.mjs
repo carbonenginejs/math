@@ -91,3 +91,72 @@ test("createMinStdRandom redraws a value in the incomplete top bucket and stays 
     // about 0.78% of draws fall in the top bucket
     assert.ok(redraws > 0);
 });
+
+test("std::minstd_rand steps a sample of its states, and both ends, to state * 48271 modulo 2^31 - 1", () =>
+{
+    const modulus = 2147483647;
+    // below 2^53, so the product is exact
+    const check = state => assert.equal(random.minstdRand(state)(), state * 48271 % modulus, "state " + state);
+
+    // every 16381st of the 2^31 - 2 states
+    for (let state = 1; state < modulus; state += 16381) check(state);
+
+    // the ends, and the states about each multiple of Schrage's quotient, 44488, where the high part steps
+    for (let state = 1; state < 2000; state++) check(state);
+    for (let state = modulus - 2000; state < modulus; state++) check(state);
+    for (let high = 1; high <= 48271; high += 97)
+    {
+        const edge = high * 44488;
+        if (edge - 1 < modulus) check(edge - 1);
+        if (edge < modulus) check(edge);
+        if (edge + 1 < modulus) check(edge + 1);
+    }
+});
+
+test("randomDevice gives a new draw on each call", () =>
+{
+    const seen = new Set();
+    for (let i = 0; i < 64; i++) seen.add(random.randomDevice());
+    assert.ok(seen.size > 60);
+});
+
+test("std::mt19937 regenerates its state as the standard's recurrence, with every index taken modulo 624", () =>
+{
+    // The standard's engine written with remainders, as the reference.
+    function reference(seed)
+    {
+        const state = new Uint32Array(624);
+        state[0] = seed;
+        for (let i = 1; i < 624; i++) state[i] = Math.imul(1812433253, state[i - 1] ^ state[i - 1] >>> 30) + i;
+        let cursor = 624;
+        return function()
+        {
+            if (cursor === 624)
+            {
+                for (let i = 0; i < 624; i++)
+                {
+                    const bits = state[i] & 0x80000000 | state[(i + 1) % 624] & 0x7fffffff;
+                    state[i] = state[(i + 397) % 624] ^ bits >>> 1 ^ (bits & 1 ? 0x9908b0df : 0);
+                }
+                cursor = 0;
+            }
+            let value = state[cursor++];
+            value ^= value >>> 11;
+            value ^= value << 7 & 0x9d2c5680;
+            value ^= value << 15 & 0xefc60000;
+            value ^= value >>> 18;
+            return value >>> 0;
+        };
+    }
+
+    for (const seed of [ 0, 1, 5489, 0x80000000, 0xffffffff ])
+    {
+        const engine = random.mt19937(seed), expected = reference(seed);
+        // sixteen passes over the state
+        for (let i = 0; i < 16 * 624; i++)
+        {
+            const value = engine(), want = expected();
+            if (value !== want) assert.equal(value, want, "seed " + seed + ", draw " + i);
+        }
+    }
+});
