@@ -2639,14 +2639,14 @@ function inverseInto(out, m, copySingular)
 
 // Private, dirty scratch: every used component is written before it is read.
 // These algorithms do not call one another or pass callbacks while holding slots.
-// Float64 vectors preserve the fast implementation's double intermediates; matrices
-// preserve Carbon's float32 storage boundaries. Scratch never escapes this module.
+// Vectors and matrices are Float32Array: Carbon's `Vector3` and `Matrix` locals are float, so each one stored here
+// rounds as Carbon's does. Scratch never escapes this module.
 const scratch = {
-    vec3_0: new Float64Array(3),
-    vec3_1: new Float64Array(3),
-    vec3_2: new Float64Array(3),
-    vec3_3: new Float64Array(3),
-    vec3_4: new Float64Array(3),
+    vec3_0: new Float32Array(3),
+    vec3_1: new Float32Array(3),
+    vec3_2: new Float32Array(3),
+    vec3_3: new Float32Array(3),
+    vec3_4: new Float32Array(3),
     mat4_0: Matrix.create(),
     mat4_1: Matrix.create(),
     mat4_2: Matrix.create(),
