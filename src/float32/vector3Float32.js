@@ -127,8 +127,25 @@ function clampLength(out, a, maxLength)
  */
 function hermite(out, v1, t1, v2, t2, s)
 {
+    hermiteS[0] = s;
+    return hermiteInto(out, v1, t1, v2, t2);
+}
+
+/**
+ * Carbon: Hermite (math/include/Vector3_inline.h:235-246)
+ * `hermite`'s arithmetic, for the s in `hermiteS`. s is read from the module slot and not passed: this function is
+ * too long for the engine to inline, and a double handed to a call that is not inlined is put on the heap.
+ * @param {Float32Array} out Receiving vector; may overlap any input.
+ * @param {Float32Array} v1 First position.
+ * @param {Float32Array} t1 First tangent.
+ * @param {Float32Array} v2 Second position.
+ * @param {Float32Array} t2 Second tangent.
+ * @returns {Float32Array} out
+ */
+function hermiteInto(out, v1, t1, v2, t2)
+{
     const f = Math.fround;
-    s = f(s);
+    const s = hermiteS[0];
     const k3 = f(f(f(f(f(2 * s) * s) * s) - f(f(3 * s) * s)) + 1);
     const k2 = f(f(f(f(-2 * s) * s) * s) + f(f(3 * s) * s));
     const k1 = f(f(f(f(s * s) * s) - f(f(2 * s) * s)) + s);
@@ -211,6 +228,9 @@ function computeBoundingSphere(outCenter, array, offset, stride, count)
     }
     return f(Math.sqrt(radius));
 }
+
+// The s hermiteInto interpolates by, set by hermite: Float32, as Carbon's `float s` is.
+const hermiteS = new Float32Array(1);
 
 // Operation tables are immutable; numeric results and caller-owned outputs stay writable.
 Object.freeze(vector3Float32);
