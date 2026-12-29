@@ -469,7 +469,7 @@ const KERNELS = {
     planeFloat32: "Plane", quaternionFloat32: "Quaternion", sphereFloat32: "Sphere", vector2Float32: "Vector2",
     vector3Float32: "Vector3", vector4Float32: "Vector4"
 };
-const kernelRenames = { inverseDet: "invertDeterminant", length: "squaredLength" };
+const kernelRenames = { inverseDet: "invertDeterminant" };
 for (const [ kernel, owner ] of Object.entries(KERNELS))
 {
     let module;
@@ -666,10 +666,12 @@ function prepare(spec, swap)
         for (let i = 0; i < restorers.length; i++) restorers[i]();
     };
     const names = values.map((_, index) => "a" + index);
-    const jitterNumber = made.findIndex(item => item.type === "float");
-    const jitterArray = jitterNumber < 0 ? made.findIndex(item => item.type === "in" && isFloatArray(item.value)) : -1;
-    const call = `fn(${names.map((name, index) => (index === jitterNumber ? `${name} + (i & 3) * 1e-7` : name)).join(", ")})`;
-    const before = jitterArray < 0 ? "" : `a${jitterArray}[0] = first + (i & 3) * 1e-7;`;
+    // Every float argument is nudged: one left alone is loop-invariant, and what is computed from it alone (a sine,
+    // a square root) is hoisted out of the loop and not timed.
+    const anyNumber = made.some(item => item.type === "float");
+    const jitterArray = anyNumber ? -1 : made.findIndex(item => item.type === "in" && isFloatArray(item.value));
+    const call = `fn(${names.map((name, index) => (made[index].type === "float" ? `${name} + nudge` : name)).join(", ")})`;
+    const before = "const nudge = (i & 3) * 1e-7;" + (jitterArray < 0 ? "" : ` a${jitterArray}[0] = first + nudge;`);
     const statement = spec.returns === "number" ? `sink += ${call};` : spec.returns === "boolean" ? `if (${call}) sink++;` : `last = ${call};`;
     // The name in the source keeps V8's compilation cache from handing two functions one loop, and so one call site.
     const loop = new Function("fn", "reset", "hold", ...names, "calls", "chunk", `
