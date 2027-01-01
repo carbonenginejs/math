@@ -663,7 +663,6 @@ export function closestPointOnSegment(out, a, ab, p)
  * Carbon: Triangle::GetClosestPoint (destiny/src/Triangle.cpp:22-78)
  * The point of a triangle closest to a point, by the triangle's Voronoi regions: a vertex, a point on an edge, or
  * a point of the face. In double.
- * @see Ericson 2004, Real-Time Collision Detection, §5.1.5 (REFERENCES.md)
  * @param {ArrayLike<number>} out Receives the closest point; may be a, b, c or p.
  * @param {ArrayLike<number>} a First triangle vertex.
  * @param {ArrayLike<number>} b Second triangle vertex.

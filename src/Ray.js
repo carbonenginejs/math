@@ -220,7 +220,6 @@ export class Ray
      * @param {Float32Array} [outRayPoint] Receives the closest point on the ray, 3 floats.
      * @param {Float32Array} [outSegmentPoint] Receives the closest point on the segment, 3 floats.
      * @returns {number} The squared distance between the two closest points.
-     * @see Ericson 2004, Real-Time Collision Detection, §5.1.9 (REFERENCES.md)
      */
     static squaredDistanceToSegment(ray, a, b, outRayPoint, outSegmentPoint)
     {

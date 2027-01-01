@@ -1207,12 +1207,11 @@ export class Quaternion
     }
 
     /**
-     * Ours: gl-matrix's `quat.random`, for consumers: a unit quaternion uniform over all rotations, by Shoemake's
-     * method. It draws three numbers from `scalar.lcgRandom01`, so `scalar.lcgSeed` seeds it.
+     * Ours: gl-matrix's `quat.random`, for consumers: a unit quaternion uniform over all rotations. It draws three
+     * numbers from `scalar.lcgRandom01`, so `scalar.lcgSeed` seeds it.
      * @meta.cjs
      * @param {quaternion} out
      * @returns {quaternion} out
-     * @see Shoemake 1992, Uniform Random Rotations (REFERENCES.md)
      */
     static random(out)
     {

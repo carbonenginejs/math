@@ -261,7 +261,6 @@ export function sinSmooth(f)
  * @param {number} p2
  * @param {number} s
  * @returns {number}
- * @see Catmull and Rom 1974, A Class of Local Interpolating Splines (REFERENCES.md)
  */
 export function cubicInterpolate(pm1, p0, p1, p2, s)
 {
@@ -298,7 +297,6 @@ export function lcgSeed(seed)
  * Advances jran: jran = (jran << 12 + 150889) % 714025. jran stays below 714025, so the sum is at most
  * 2924793193, below 2^32: no 32-bit wrap, and the remainder is taken of a uint32.
  *
- * @see Press et al. 1992, Numerical Recipes in C, §7.1 (REFERENCES.md)
  */
 function advanceJran()
 {

@@ -528,13 +528,12 @@ export class Vector4
 
     /**
      * Ours: gl-matrix's `vec4.random`, for consumers: a vector of the given length in a direction uniform over the
-     * 4D sphere, by Marsaglia's method: two points drawn uniformly inside the unit disc, each by rejection, the
+     * 4D sphere: two points drawn uniformly inside the unit disc, each by rejection, the
      * second scaled to complete the first. It draws from `scalar.lcgRandom01`, so `scalar.lcgSeed` seeds it.
      * @meta.cjs
      * @param {vector4} out
      * @param {number} [scale=1] The vector's length.
      * @returns {vector4} out
-     * @see Marsaglia 1972, Choosing a Point from the Surface of a Sphere (REFERENCES.md)
      */
     static random(out, scale = 1)
     {
