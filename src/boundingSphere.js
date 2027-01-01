@@ -404,12 +404,14 @@ export function fromPoints(sphere, points, pointsCount)
 /**
  * Carbon: BoundingSphereFromPoints( Vector4d& sphere, Vector3 const** points, pointsCount ) (BoundingSphere.cpp:288-354)
  * Exact spheres for up to four points (with fallbacks on a zero denominator, where Carbon
- * logs a warning), Welzl-style recursion beyond.
+ * logs a warning), move-to-front recursion beyond.
  * Quirk (BoundingSphere.cpp:350-352, :249; Carbon known defect CE-483), reproduced: past four points the recursion
  * moves entries to the front, so it reorders the caller's array; no point is modified.
  * @param {Float64Array} sphere - receives the sphere
  * @param {Array<Float32Array>} points
  * @param {number} pointsCount
+ * @see Fischer, Gärtner and Kutz, Fast Smallest-Enclosing-Ball Computation in High Dimensions (REFERENCES.md)
+ * @see Capens, Smallest Enclosing Spheres (REFERENCES.md)
  */
 export function fromPointsVector4d(sphere, points, pointsCount)
 {
