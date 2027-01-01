@@ -13,7 +13,6 @@ import { random } from "./random.js";
  * with no argument, the one seeded from std::random_device (represented by host entropy).
  * TriPerlinNoise.fromSeed is the seeded one under a name.
  *
- * @see Perlin 1985, An Image Synthesizer (REFERENCES.md)
  */
 export class TriPerlinNoise
 {

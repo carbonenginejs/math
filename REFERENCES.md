@@ -38,7 +38,6 @@ Equidistributed Uniform Pseudo-Random Number Generator", *ACM Transactions on Mo
 
 **Perlin 1985.** Ken Perlin, "An Image Synthesizer", *SIGGRAPH '85*, Computer Graphics 19(3):287-296, 1985.
 doi:10.1145/325165.325247
-- `src/TriPerlinNoise.js`.
 
 **Press et al. 1992.** William H. Press, Saul A. Teukolsky, William T. Vetterling, Brian P. Flannery, *Numerical
 Recipes in C*, 2nd ed., Cambridge University Press, 1992, §7.1 (the constants 714025, 4096 and 150889, and the name
