@@ -1,20 +1,17 @@
 # References
 
-Published works this package's code draws on, credited by author, year and title. An entry names a code location
-only where that is provable: for our own code, where we followed the work; for Carbon's or a third party's code, only
-where that code's own source cites the work. A named site carries a JSDoc `@see` line for its entry. Code licences
-are in `THIRD-PARTY-NOTICES.md`.
+Published works this package credits. Code licences are in `THIRD-PARTY-NOTICES.md`.
 
 **Akenine-Möller 2001.** Tomas Akenine-Möller, "Fast 3D Triangle-Box Overlap Testing", *Journal of Graphics Tools*
 6(1):29-33, 2001. doi:10.1080/10867651.2001.10487535
 
 **Box and Muller 1958.** G. E. P. Box, Mervin E. Muller, "A Note on the Generation of Random Normal Deviates", *The
 Annals of Mathematical Statistics* 29(2):610-611, 1958. doi:10.1214/aoms/1177706645
-- `src/scalar.js`, `crtRandomGauss`, with Carbon's 0.75 exponent.
+- `src/scalar.js`, `crtRandomGauss`.
 
 **Capens.** Nicolas Capens, "Smallest Enclosing Spheres", flipcode.
 https://www.flipcode.com/archives/Smallest_Enclosing_Spheres.shtml
-- `src/boundingSphere.js`, `fromPointsVector4d`, as Carbon's `BoundingSphereFromPoints` cites it.
+- `src/boundingSphere.js`, `fromPointsVector4d`.
 
 **Catmull and Rom 1974.** Edwin Catmull, Raphael Rom, "A Class of Local Interpolating Splines", *Computer Aided
 Geometric Design*, Academic Press, 1974:317-326. doi:10.1016/B978-0-12-079050-0.50020-5
@@ -27,7 +24,7 @@ of Two Line Segments". ISBN 978-1-55860-732-3
 
 **Fischer, Gärtner and Kutz.** Kaspar Fischer, Bernd Gärtner, Martin Kutz, "Fast Smallest-Enclosing-Ball Computation
 in High Dimensions". http://hbf.github.io/miniball/seb.pdf
-- `src/boundingSphere.js`, `fromPointsVector4d`, as Carbon's `BoundingSphereFromPoints` cites it.
+- `src/boundingSphere.js`, `fromPointsVector4d`.
 
 **Gottschalk et al. 1996.** S. Gottschalk, M. C. Lin, D. Manocha, "OBBTree: A Hierarchical Structure for Rapid
 Interference Detection", *SIGGRAPH '96*, 1996. doi:10.1145/237170.237244
@@ -46,7 +43,7 @@ Statistics* 43(2):645-646, 1972. doi:10.1214/aoms/1177692644
 **Matsumoto and Nishimura 1998.** Makoto Matsumoto, Takuji Nishimura, "Mersenne Twister: A 623-Dimensionally
 Equidistributed Uniform Pseudo-Random Number Generator", *ACM Transactions on Modeling and Computer Simulation*
 8(1):3-30, 1998. doi:10.1145/272991.272995
-- `src/random.js`, `random.mt19937`, for Carbon's `std::mt19937`.
+- `src/random.js`, `random.mt19937`.
 
 **Perlin 1985.** Ken Perlin, "An Image Synthesizer", *SIGGRAPH '85*, Computer Graphics 19(3):287-296, 1985.
 doi:10.1145/325165.325247
